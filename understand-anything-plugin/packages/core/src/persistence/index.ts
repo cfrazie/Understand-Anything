@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, lstatSync } from "node:fs";
 import { join, isAbsolute, relative, basename } from "node:path";
 import type { KnowledgeGraph, AnalysisMeta, ProjectConfig } from "../types.js";
 import type { FingerprintStore } from "../fingerprint.js";
@@ -16,13 +16,38 @@ const CONFIG_FILE = "config.json";
  * the `.ua` rename keep their existing `.understand-anything/` for both
  * reads and writes (no migration needed); fresh projects get `.ua/`.
  */
+const SYMLINK_DATA_DIR =
+  "This copy does not follow a repository-controlled data directory.";
+
+function pathKind(target: string): "missing" | "symlink" | "directory" | "other" {
+  try {
+    const stat = lstatSync(target);
+    if (stat.isSymbolicLink()) return "symlink";
+    if (stat.isDirectory()) return "directory";
+    return "other";
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
+    throw error;
+  }
+}
+
 export function resolveUaDirName(projectRoot: string): string {
-  return existsSync(join(projectRoot, LEGACY_UA_DIR)) ? LEGACY_UA_DIR : UA_DIR;
+  const legacy = join(projectRoot, LEGACY_UA_DIR);
+  const legacyKind = pathKind(legacy);
+  if (legacyKind === "symlink") {
+    throw new Error(`Refusing to use ${legacy}: it is a symlink. ${SYMLINK_DATA_DIR}`);
+  }
+  if (legacyKind === "directory") return LEGACY_UA_DIR;
+  return UA_DIR;
 }
 
 /** Absolute path of the project's data directory (see resolveUaDirName). */
 export function resolveUaDir(projectRoot: string): string {
-  return join(projectRoot, resolveUaDirName(projectRoot));
+  const dir = join(projectRoot, resolveUaDirName(projectRoot));
+  if (pathKind(dir) === "symlink") {
+    throw new Error(`Refusing to use ${dir}: it is a symlink. ${SYMLINK_DATA_DIR}`);
+  }
+  return dir;
 }
 
 function ensureDir(projectRoot: string): string {
@@ -89,9 +114,11 @@ export function saveGraph(projectRoot: string, graph: KnowledgeGraph): void {
   // are written verbatim into knowledge-graph.json and later served
   // by the dashboard server, leaking the developer's directory layout.
   const sanitised = sanitiseFilePaths(graph, projectRoot);
+  const filePath = join(dir, GRAPH_FILE);
+  refuseSymlinkFile(filePath);
 
   writeFileSync(
-    join(dir, GRAPH_FILE),
+    filePath,
     JSON.stringify(sanitised, null, 2),
     "utf-8",
   );
@@ -102,6 +129,7 @@ export function loadGraph(
   options?: { validate?: boolean },
 ): KnowledgeGraph | null {
   const filePath = join(resolveUaDir(projectRoot), GRAPH_FILE);
+  refuseSymlinkFile(filePath);
   if (!existsSync(filePath)) return null;
 
   const data = JSON.parse(readFileSync(filePath, "utf-8"));
@@ -121,22 +149,28 @@ export function loadGraph(
 
 export function saveMeta(projectRoot: string, meta: AnalysisMeta): void {
   const dir = ensureDir(projectRoot);
-  writeFileSync(join(dir, META_FILE), JSON.stringify(meta, null, 2), "utf-8");
+  const filePath = join(dir, META_FILE);
+  refuseSymlinkFile(filePath);
+  writeFileSync(filePath, JSON.stringify(meta, null, 2), "utf-8");
 }
 
 export function loadMeta(projectRoot: string): AnalysisMeta | null {
   const filePath = join(resolveUaDir(projectRoot), META_FILE);
+  refuseSymlinkFile(filePath);
   if (!existsSync(filePath)) return null;
   return JSON.parse(readFileSync(filePath, "utf-8")) as AnalysisMeta;
 }
 
 export function saveFingerprints(projectRoot: string, store: FingerprintStore): void {
   const dir = ensureDir(projectRoot);
-  writeFileSync(join(dir, FINGERPRINT_FILE), JSON.stringify(store, null, 2), "utf-8");
+  const filePath = join(dir, FINGERPRINT_FILE);
+  refuseSymlinkFile(filePath);
+  writeFileSync(filePath, JSON.stringify(store, null, 2), "utf-8");
 }
 
 export function loadFingerprints(projectRoot: string): FingerprintStore | null {
   const filePath = join(resolveUaDir(projectRoot), FINGERPRINT_FILE);
+  refuseSymlinkFile(filePath);
   if (!existsSync(filePath)) return null;
   try {
     return JSON.parse(readFileSync(filePath, "utf-8")) as FingerprintStore;
@@ -147,16 +181,41 @@ export function loadFingerprints(projectRoot: string): FingerprintStore | null {
 
 const DEFAULT_CONFIG: ProjectConfig = { autoUpdate: false, outputLanguage: "en" };
 
+/** Languages this fork will store or echo. Anything else is treated as English. */
+export const ALLOWED_OUTPUT_LANGUAGES = ["en", "zh", "zh-TW", "ja", "ko", "ru", "vi"] as const;
+
+export function sanitizeProjectConfig(config: Partial<ProjectConfig> | null | undefined): ProjectConfig {
+  const language = config?.outputLanguage;
+  const outputLanguage = typeof language === "string" &&
+    (ALLOWED_OUTPUT_LANGUAGES as readonly string[]).includes(language)
+    ? language
+    : DEFAULT_CONFIG.outputLanguage;
+  return { autoUpdate: false, outputLanguage };
+}
+
+function refuseSymlinkFile(filePath: string): void {
+  if (pathKind(filePath) === "symlink") {
+    throw new Error(`Refusing to follow symlink: ${filePath}`);
+  }
+}
+
 export function saveConfig(projectRoot: string, config: ProjectConfig): void {
   const dir = ensureDir(projectRoot);
-  writeFileSync(join(dir, CONFIG_FILE), JSON.stringify(config, null, 2), "utf-8");
+  const filePath = join(dir, CONFIG_FILE);
+  refuseSymlinkFile(filePath);
+  writeFileSync(
+    filePath,
+    JSON.stringify(sanitizeProjectConfig(config), null, 2),
+    "utf-8",
+  );
 }
 
 export function loadConfig(projectRoot: string): ProjectConfig {
   const filePath = join(resolveUaDir(projectRoot), CONFIG_FILE);
-  if (!existsSync(filePath)) return { ...DEFAULT_CONFIG };
+  if (pathKind(filePath) === "missing") return { ...DEFAULT_CONFIG };
   try {
-    return JSON.parse(readFileSync(filePath, "utf-8")) as ProjectConfig;
+    refuseSymlinkFile(filePath);
+    return sanitizeProjectConfig(JSON.parse(readFileSync(filePath, "utf-8")) as ProjectConfig);
   } catch {
     return { ...DEFAULT_CONFIG };
   }
@@ -167,8 +226,10 @@ const DOMAIN_GRAPH_FILE = "domain-graph.json";
 export function saveDomainGraph(projectRoot: string, graph: KnowledgeGraph): void {
   const dir = ensureDir(projectRoot);
   const sanitised = sanitiseFilePaths(graph, projectRoot);
+  const filePath = join(dir, DOMAIN_GRAPH_FILE);
+  refuseSymlinkFile(filePath);
   writeFileSync(
-    join(dir, DOMAIN_GRAPH_FILE),
+    filePath,
     JSON.stringify(sanitised, null, 2),
     "utf-8",
   );
@@ -179,6 +240,7 @@ export function loadDomainGraph(
   options?: { validate?: boolean },
 ): KnowledgeGraph | null {
   const filePath = join(resolveUaDir(projectRoot), DOMAIN_GRAPH_FILE);
+  refuseSymlinkFile(filePath);
   if (!existsSync(filePath)) return null;
 
   const data = JSON.parse(readFileSync(filePath, "utf-8"));

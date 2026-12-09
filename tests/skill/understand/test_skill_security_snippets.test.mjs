@@ -14,7 +14,6 @@ describe('skill command hardening', () => {
   it('quotes PROJECT_ROOT in shell command snippets', () => {
     const files = [
       'understand-anything-plugin/skills/understand/SKILL.md',
-      'understand-anything-plugin/hooks/auto-update-prompt.md',
     ];
 
     const unsafePatterns = [
@@ -40,13 +39,24 @@ describe('skill command hardening', () => {
   });
 
   it('does not rewrite metadata for generated-only commits', () => {
-    const content = readRepoFile(
-      'understand-anything-plugin/hooks/auto-update-prompt.md',
-    );
+    const content = readRepoFile('understand-anything-plugin/skills/understand/SKILL.md');
 
     expect(content).toContain('generated-artifact-only');
-    expect(content).toContain('intentionally advances nothing for generated-only commits');
-    expect(content).toContain('Never update `meta.json` for a generated-artifact-only commit');
+    expect(content).toContain('intentionally advances nothing for generated-artifact-only commits');
+  });
+
+  it('does not fall back to an unpinned pnpm install or a remote viewer tarball', () => {
+    const files = [
+      'understand-anything-plugin/skills/understand/SKILL.md',
+      'understand-anything-plugin/skills/understand-dashboard/SKILL.md',
+      'understand-anything-plugin/skills/understand-figma/SKILL.md',
+    ];
+    for (const relPath of files) {
+      const content = readRepoFile(relPath);
+      expect(content, relPath).not.toMatch(/\|\|\s*pnpm install\b/);
+      expect(content, relPath).not.toContain('npx --yes');
+      expect(content, relPath).not.toContain('releases/download');
+    }
   });
 
   it('quotes dashboard cd targets and GRAPH_DIR assignment', () => {
@@ -56,17 +66,14 @@ describe('skill command hardening', () => {
     expect(content).not.toMatch(/\bcd <(?:dashboard-dir|plugin-root)>/);
     expect(content).not.toMatch(/GRAPH_DIR=<project-dir>/);
     expect(content).toMatch(/PROJECT_DIR=\$\(pwd -P\)/);
-    expect(content).toMatch(/UA_DIR="\$PROJECT_DIR\/\.understand-anything"/);
     expect(content).toMatch(/\[ ! -f "\$UA_DIR\/knowledge-graph\.json" \]/);
     expect(content).toMatch(/DASHBOARD_DIR="\$PLUGIN_ROOT\/packages\/dashboard"/);
     expect(content).toMatch(/: "\$\{PLUGIN_ROOT:\?Run step 3 first so PLUGIN_ROOT is set\}"/);
     expect(content).toMatch(/: "\$\{PROJECT_DIR:\?Run step 1 first so PROJECT_DIR is set\}"/);
-    expect(content).toMatch(/: "\$\{DASHBOARD_DIR:\?Run step 5 first so DASHBOARD_DIR is set\}"/);
-    expect(content).toMatch(/cd "\$PLUGIN_ROOT" && pnpm --filter @understand-anything\/core build/);
-    expect(content).toMatch(/cd "\$DASHBOARD_DIR" && GRAPH_DIR="\$PROJECT_DIR" npx vite/);
-    // Fast path: the viewer URL is version-pinned and both npx arguments are quoted.
-    expect(content).toMatch(/VIEWER_URL="https:\/\/github\.com\/Egonex-AI\/Understand-Anything\/releases\/download\/v\$\{PLUGIN_VERSION\}\/understand-anything-viewer\.tgz"/);
-    expect(content).toMatch(/npx --yes "\$VIEWER_URL" "\$PROJECT_DIR"/);
+    expect(content).toMatch(/pnpm install --frozen-lockfile/);
+    expect(content).toMatch(/node "\$VIEWER_BIN" "\$PROJECT_DIR"/);
+    expect(content).toMatch(/pnpm exec vite --host 127\.0\.0\.1/);
+    expect(content).not.toMatch(/\[ -d "\$PROJECT_DIR\/\.understand-anything" \]/);
   });
 
   it('marks project-controlled context as untrusted data', () => {

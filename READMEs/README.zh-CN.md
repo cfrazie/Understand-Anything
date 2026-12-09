@@ -1,4 +1,6 @@
 <h1 align="center">Understand Anything</h1>
+
+> **Fork notice:** Install instructions below that mention the upstream marketplace, `curl | bash`, `iwr | iex`, `--auto-update`, or a release tarball are not valid for https://github.com/cfrazie/Understand-Anything. Follow [SAFE-USE.md](../SAFE-USE.md). This copy is pinned to commit `772c02e7e29f686adeb863a6424ad34d119bc8bc`.
 <p align="center">
   <strong>将任意代码库、知识库或文档转化为可探索、可搜索、可对话的交互式知识图谱</strong>
   <br />
@@ -106,7 +108,7 @@ Understand Anything 是一个 [Claude Code Plugin](https://code.claude.com/docs/
 ### 1. 安装插件
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -169,7 +171,7 @@ Understand Anything 是一个 [Claude Code Plugin](https://code.claude.com/docs/
 /understand
 
 # 安装 post-commit 钩子，每次提交自动增量更新
-/understand --auto-update
+/understand
 
 # 大型 monorepo？把分析范围限定到某个子目录
 /understand src/frontend
@@ -184,7 +186,7 @@ Understand-Anything 可在多个 AI 编码平台上运行。
 ### Claude Code（原生）
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -192,14 +194,14 @@ Understand-Anything 可在多个 AI 编码平台上运行。
 
 **macOS / Linux：**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash
+./install.sh
 # 也可以直接传入平台名跳过交互提示：
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s codex
+./install.sh codex
 ```
 
 **Windows（PowerShell）：**
 ```powershell
-iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.ps1 | iex
+# See ../SAFE-USE.md. Do not pipe a remote install script.
 ```
 
 安装脚本会将仓库克隆到 `~/.understand-anything/repo`，并为所选平台创建相应的符号链接。安装完成后请重启 CLI 或 IDE。
@@ -207,19 +209,19 @@ iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/i
 > **关于技能调用方式：** 不同平台的调用前缀不同。大多数平台使用斜杠命令（`/understand`），但 **Codex 使用 `$`** —— 请输入 `$understand`，而不是 `/understand`。如果两种前缀都不被识别，直接用自然语言请求即可：*“使用 understand 技能分析这个项目”*。
 
 - 支持的 `<platform>` 取值：`gemini`、`codex`、`opencode`、`pi`、`openclaw`、`antigravity`、`vibe`、`vscode`、`hermes`、`cline`、`kimi`、`trae`、`nanobot`、`kiro`
-- 后续更新：`./install.sh --update`
+- 后续更新：`See ../SAFE-USE.md — this fork does not pull updates`
 - 卸载：`./install.sh --uninstall <platform>`
 
 ### Cursor
 
 克隆此仓库后，Cursor 会自动通过 `.cursor-plugin/plugin.json`文件发现插件。无需手动安装 — 只需克隆并在 Cursor 中打开即可。
 
-若自动发现未生效，可手动安装：打开 **Cursor Settings → Plugins**，在搜索框中粘贴 `https://github.com/Egonex-AI/Understand-Anything` 并添加。
+若自动发现未生效，可手动安装：打开 **Cursor Settings → Plugins**，在搜索框中粘贴 SAFE-USE.md (do not paste the upstream repository URL) 并添加。
 
 ### VS Code + GitHub Copilot
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything@understand-anything
 ```
 
@@ -230,13 +232,13 @@ iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/i
 ### Copilot CLI
 
 ```bash
-copilot plugin install Egonex-AI/Understand-Anything:understand-anything-plugin
+See ../SAFE-USE.md and run ./install.sh vscode from a reviewed checkout.
 ```
 
 ### Kiro CLI / IDE
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s kiro
+./install.sh kiro
 ```
 
 安装完成后：
@@ -282,7 +284,7 @@ curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/
 .ua/diff-overlay.json
 ```
 
-**保持最新：** 启用 `/understand --auto-update` —— 一个 post-commit 钩子会增量更新图谱，每次提交都能得到匹配的图谱版本。也可以在发布前手动重跑 `/understand`。
+**保持最新：** 启用 `/understand` —— 一个 post-commit 钩子会增量更新图谱，每次提交都能得到匹配的图谱版本。也可以在发布前手动重跑 `/understand`。
 
 **大型图谱（10 MB 以上）：** 使用 **git-lfs** 跟踪。
 
@@ -297,7 +299,7 @@ git add .gitattributes .ua/
 图谱生成并提交后，团队中的任何人只需一条命令即可打开它 —— 无需 Claude Code，无需 LLM，无需 API 密钥，只需要 Node.js（>= 18）：
 
 ```bash
-npx https://github.com/Egonex-AI/Understand-Anything/releases/latest/download/understand-anything-viewer.tgz /path/to/analyzed/project
+node understand-anything-plugin/packages/viewer/bin/viewer.mjs /path/to/analyzed/project
 ```
 
 终端会打印一个带令牌的 URL（`http://127.0.0.1:5173/?token=…`），并在浏览器中打开完整的交互式仪表盘。项目目录（默认：当前目录）必须包含已提交的数据目录（`.ua/`，或旧版 `.understand-anything/`）。所有内容都从本地磁盘以只读方式提供 —— 没有 LLM 调用，也不会有任何数据离开你的机器。

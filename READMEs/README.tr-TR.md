@@ -1,5 +1,7 @@
 <h1 align="center">Understand Anything</h1>
 
+> **Fork notice:** Install instructions below that mention the upstream marketplace, `curl | bash`, `iwr | iex`, `--auto-update`, or a release tarball are not valid for https://github.com/cfrazie/Understand-Anything. Follow [SAFE-USE.md](../SAFE-USE.md). This copy is pinned to commit `772c02e7e29f686adeb863a6424ad34d119bc8bc`.
+
 <p align="center">
   <strong>Herhangi bir kod tabanını, bilgi tabanını veya dokümantasyonu keşfedebileceğin, arayabileceğin ve hakkında sorular sorabileceğin interaktif bir bilgi grafiğine dönüştür.</strong>
   <br />
@@ -107,7 +109,7 @@ Alan görünümüne geçin ve kodunuzun gerçek iş süreçleriyle nasıl eşle�
 ### 1. Eklentiyi yükle
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -170,7 +172,7 @@ Kod tabanın bir grafik olarak görselleştirilmiş, mimari katmana göre renkle
 /understand
 
 # Her commit'te otomatik artımlı güncelleme için post-commit kancası kur
-/understand --auto-update
+/understand
 
 # Devasa monorepo'larda analizi bir alt dizinle sınırla
 /understand src/frontend
@@ -185,7 +187,7 @@ Understand-Anything birden fazla AI kodlama platformunda çalışır.
 ### Claude Code (Yerli)
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -193,14 +195,14 @@ Understand-Anything birden fazla AI kodlama platformunda çalışır.
 
 **macOS / Linux:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash
+./install.sh
 # veya platformu doğrudan geçirerek soruyu atla:
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s codex
+./install.sh codex
 ```
 
 **Windows (PowerShell):**
 ```powershell
-iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.ps1 | iex
+# See ../SAFE-USE.md. Do not pipe a remote install script.
 ```
 
 Kurulum betiği depoyu `~/.understand-anything/repo` dizinine klonlar ve seçilen platform için uygun sembolik bağlantıları oluşturur. Sonrasında CLI/IDE'ni yeniden başlat.
@@ -208,19 +210,19 @@ Kurulum betiği depoyu `~/.understand-anything/repo` dizinine klonlar ve seçile
 > **Skill çağırma hakkında not:** Çağırma öneki platforma göre değişir. Çoğu platform eğik çizgi komutları (`/understand`) kullanır, ancak **Codex `$` kullanır** — `/understand` değil, `$understand` yaz. İki önek de tanınmıyorsa doğal dille iste: *"understand skill'ini kullanarak bu projeyi analiz et."*
 
 - Desteklenen `<platform>` değerleri: `gemini`, `codex`, `opencode`, `pi`, `openclaw`, `antigravity`, `vibe`, `vscode`, `hermes`, `cline`, `kimi`, `trae`, `nanobot`, `kiro`
-- Daha sonra güncelle: `./install.sh --update`
+- Daha sonra güncelle: `See ../SAFE-USE.md — this fork does not pull updates`
 - Kaldır: `./install.sh --uninstall <platform>`
 
 ### Cursor
 
 Bu depo klonlandığında Cursor, eklentiyi `.cursor-plugin/plugin.json` aracılığıyla otomatik olarak keşfeder. Manuel kurulum gerekmez — sadece klonla ve Cursor'da aç.
 
-Otomatik keşif çalışmazsa manuel kur: **Cursor Settings → Plugins**'i aç, arama alanına `https://github.com/Egonex-AI/Understand-Anything` yapıştır ve oradan ekle.
+Otomatik keşif çalışmazsa manuel kur: **Cursor Settings → Plugins**'i aç, arama alanına SAFE-USE.md (do not paste the upstream repository URL) yapıştır ve oradan ekle.
 
 ### VS Code + GitHub Copilot
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything@understand-anything
 ```
 
@@ -231,13 +233,13 @@ Tüm projelerde kullanmak için kişisel beceri olarak kurmak istersen yukarıda
 ### Copilot CLI
 
 ```bash
-copilot plugin install Egonex-AI/Understand-Anything:understand-anything-plugin
+See ../SAFE-USE.md and run ./install.sh vscode from a reviewed checkout.
 ```
 
 ### Kiro CLI / IDE
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s kiro
+./install.sh kiro
 ```
 
 Kurulumdan sonra:
@@ -283,7 +285,7 @@ Graf yalnızca bir JSON dosyasıdır — **bir kez commit'leyin, ekip arkadaşla
 .ua/diff-overlay.json
 ```
 
-**Güncel tutun:** `/understand --auto-update` etkinleştirin — bir post-commit kancası grafı artımlı olarak yamalar, böylece her commit eşleşen bir grafla birlikte gelir. Veya sürümden önce `/understand` komutunu elle yeniden çalıştırın.
+**Güncel tutun:** `/understand` etkinleştirin — bir post-commit kancası grafı artımlı olarak yamalar, böylece her commit eşleşen bir grafla birlikte gelir. Veya sürümden önce `/understand` komutunu elle yeniden çalıştırın.
 
 **Büyük graflar (10 MB+):** **git-lfs** ile takip edin.
 
@@ -298,7 +300,7 @@ git add .gitattributes .ua/
 Graf bir kez üretilip commit'lendikten sonra, ekipteki herkes onu tek bir komutla açabilir — Claude Code yok, LLM yok, API anahtarı yok. Yalnızca Node.js (>= 18) gerekir:
 
 ```bash
-npx https://github.com/Egonex-AI/Understand-Anything/releases/latest/download/understand-anything-viewer.tgz /path/to/analyzed/project
+node understand-anything-plugin/packages/viewer/bin/viewer.mjs /path/to/analyzed/project
 ```
 
 Terminal, tokenlı bir URL (`http://127.0.0.1:5173/?token=…`) yazdırır ve tam etkileşimli dashboard'u tarayıcınızda açar. Proje dizini (varsayılan: geçerli dizin), commit'lenmiş veri dizinini (`.ua/` veya eski `.understand-anything/`) içermelidir. Her şey yerel diskten salt okunur olarak sunulur — LLM çağrısı yapılmaz, hiçbir veri makinenizden çıkmaz.

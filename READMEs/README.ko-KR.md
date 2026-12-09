@@ -1,4 +1,6 @@
 <h1 align="center">Understand Anything</h1>
+
+> **Fork notice:** Install instructions below that mention the upstream marketplace, `curl | bash`, `iwr | iex`, `--auto-update`, or a release tarball are not valid for https://github.com/cfrazie/Understand-Anything. Follow [SAFE-USE.md](../SAFE-USE.md). This copy is pinned to commit `772c02e7e29f686adeb863a6424ad34d119bc8bc`.
 <p align="center">
   <strong>모든 코드베이스, 지식 베이스 또는 문서를 탐색, 검색, 질문할 수 있는 인터랙티브 지식 그래프로 변환합니다.</strong>
   <br />
@@ -106,7 +108,7 @@ Understand Anything은 [Claude Code Plugin](https://code.claude.com/docs/en/plug
 ### 1. 플러그인 설치
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -169,7 +171,7 @@ Understand Anything은 [Claude Code Plugin](https://code.claude.com/docs/en/plug
 /understand
 
 # post-commit 훅을 설치해 매 커밋마다 자동 증분 업데이트
-/understand --auto-update
+/understand
 
 # 거대한 모노레포라면 하위 디렉터리로 범위 제한
 /understand src/frontend
@@ -184,7 +186,7 @@ Understand-Anything은 다양한 AI 코딩 플랫폼에서 사용할 수 있습�
 ### Claude Code (네이티브)
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -192,14 +194,14 @@ Understand-Anything은 다양한 AI 코딩 플랫폼에서 사용할 수 있습�
 
 **macOS / Linux:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash
+./install.sh
 # 플랫폼 이름을 직접 전달하여 프롬프트를 건너뛸 수도 있습니다:
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s codex
+./install.sh codex
 ```
 
 **Windows (PowerShell):**
 ```powershell
-iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.ps1 | iex
+# See ../SAFE-USE.md. Do not pipe a remote install script.
 ```
 
 설치 스크립트는 저장소를 `~/.understand-anything/repo`에 클론하고 선택한 플랫폼에 맞는 심볼릭 링크를 생성합니다. 설치 후 CLI 또는 IDE를 재시작하세요.
@@ -207,19 +209,19 @@ iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/i
 > **스킬 호출 방식 안내:** 호출 접두사는 플랫폼마다 다릅니다. 대부분의 플랫폼은 슬래시 명령(`/understand`)을 사용하지만, **Codex는 `$`를 사용합니다** — `/understand`가 아니라 `$understand`를 입력하세요. 두 접두사 모두 인식되지 않으면 *"understand 스킬로 이 프로젝트를 분석해 줘"* 처럼 자연어로 요청하면 됩니다.
 
 - 지원되는 `<platform>` 값: `gemini`, `codex`, `opencode`, `pi`, `openclaw`, `antigravity`, `vibe`, `vscode`, `hermes`, `cline`, `kimi`, `trae`, `nanobot`, `kiro`
-- 이후 업데이트: `./install.sh --update`
+- 이후 업데이트: `See ../SAFE-USE.md — this fork does not pull updates`
 - 제거: `./install.sh --uninstall <platform>`
 
 ### Cursor
 
 이 저장소를 클론하면 Cursor가 `.cursor-plugin/plugin.json`을 통해 플러그인을 자동으로 인식합니다. 수동 설치가 필요 없습니다. 클론 후 Cursor에서 열기만 하면 됩니다.
 
-자동 인식이 되지 않으면 수동으로 설치하세요: **Cursor Settings → Plugins**를 열고 검색란에 `https://github.com/Egonex-AI/Understand-Anything`를 붙여넣은 뒤 추가하세요.
+자동 인식이 되지 않으면 수동으로 설치하세요: **Cursor Settings → Plugins**를 열고 검색란에 SAFE-USE.md (do not paste the upstream repository URL)를 붙여넣은 뒤 추가하세요.
 
 ### VS Code + GitHub Copilot
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything@understand-anything
 ```
 
@@ -230,13 +232,13 @@ GitHub Copilot(v1.108+)이 설치된 VS Code는 `.copilot-plugin/plugin.json`을
 ### Copilot CLI
 
 ```bash
-copilot plugin install Egonex-AI/Understand-Anything:understand-anything-plugin
+See ../SAFE-USE.md and run ./install.sh vscode from a reviewed checkout.
 ```
 
 ### Kiro CLI / IDE
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s kiro
+./install.sh kiro
 ```
 
 설치 후:
@@ -282,7 +284,7 @@ curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/
 .ua/diff-overlay.json
 ```
 
-**최신 상태 유지:** `/understand --auto-update` 를 활성화하면 post-commit 훅이 그래프를 증분 업데이트하여 각 커밋마다 일치하는 그래프가 유지됩니다. 또는 릴리스 전에 `/understand` 를 수동으로 다시 실행하세요.
+**최신 상태 유지:** `/understand` 를 활성화하면 post-commit 훅이 그래프를 증분 업데이트하여 각 커밋마다 일치하는 그래프가 유지됩니다. 또는 릴리스 전에 `/understand` 를 수동으로 다시 실행하세요.
 
 **대용량 그래프 (10 MB 이상):** **git-lfs** 로 추적합니다.
 
@@ -297,7 +299,7 @@ git add .gitattributes .ua/
 그래프를 한 번 생성해 커밋해두면, 팀의 누구나 명령어 하나로 열 수 있습니다. Claude Code 도, LLM 도, API 키도 필요 없으며, Node.js(>= 18)만 있으면 됩니다:
 
 ```bash
-npx https://github.com/Egonex-AI/Understand-Anything/releases/latest/download/understand-anything-viewer.tgz /path/to/analyzed/project
+node understand-anything-plugin/packages/viewer/bin/viewer.mjs /path/to/analyzed/project
 ```
 
 터미널에 토큰이 포함된 URL(`http://127.0.0.1:5173/?token=…`)이 출력되고, 완전한 인터랙티브 대시보드가 브라우저에서 열립니다. 프로젝트 디렉터리(기본값: 현재 디렉터리)에는 커밋된 데이터 디렉터리(`.ua/`, 또는 레거시 `.understand-anything/`)가 있어야 합니다. 모든 것은 로컬 디스크에서 읽기 전용으로 제공되며, LLM 호출도 없고 데이터가 사용자의 컴퓨터를 벗어나지 않습니다.

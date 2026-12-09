@@ -1,11 +1,28 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import { mergeDesignGraph } from "@understand-anything/core/figma";
 
-// Mirror core's resolveUaDir: the legacy `.understand-anything/` dir wins for
-// both reads and writes when it already exists; otherwise use `.ua/`.
-const uaDir = (root) => { const legacy = join(root, ".understand-anything"); return existsSync(legacy) ? legacy : join(root, ".ua"); };
+// Mirror core's resolveUaDir, and refuse a repository-controlled symlink.
+function uaDir(root) {
+  const legacy = join(root, ".understand-anything");
+  const fresh = join(root, ".ua");
+  for (const candidate of [legacy, fresh]) {
+    try {
+      if (lstatSync(candidate).isSymbolicLink()) {
+        throw new Error(`Refusing to follow symlink: ${candidate}`);
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  try {
+    if (lstatSync(legacy).isDirectory()) return legacy;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  return fresh;
+}
 
 const [, , projectRoot] = process.argv;
 const interDir = join(uaDir(projectRoot), "intermediate");

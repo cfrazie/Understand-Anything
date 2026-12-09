@@ -66,7 +66,7 @@ function parseReadmeSupportedValues(source) {
 function parseReadmeCompatTableIds(source) {
   const section = source.match(/### Platform Compatibility\n([\s\S]*?)\n#{2,3} /);
   if (!section) return [];
-  return [...section[1].matchAll(/`install\.sh ([a-z0-9][a-z0-9-]*)`/g)].map((m) => m[1]);
+  return [...section[1].matchAll(/`(?:\.\/)?install\.sh ([a-z0-9][a-z0-9-]*)`/g)].map((m) => m[1]);
 }
 
 const shRows = parseShPlatforms(installSh);

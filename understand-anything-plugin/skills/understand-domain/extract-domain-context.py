@@ -22,9 +22,17 @@ from typing import Any
 
 
 def resolve_ua_dir(root: Path) -> Path:
-    """Mirror core resolveUaDir: legacy .understand-anything/ wins if present."""
+    """Mirror core resolveUaDir: legacy .understand-anything/ wins if present.
+
+    Symlinks are refused. A repository can point either name at a path
+    outside the project, and this copy will not follow that.
+    """
     legacy = root / ".understand-anything"
-    return legacy if legacy.is_dir() else root / ".ua"
+    ua = root / ".ua"
+    for candidate in (legacy, ua):
+        if candidate.is_symlink():
+            raise SystemExit(f"Refusing to follow symlink: {candidate}")
+    return legacy if legacy.is_dir() else ua
 
 # ── Configuration ──────────────────────────────────────────────────────────
 
@@ -134,10 +142,21 @@ def parse_gitignore(project_root: Path) -> list[re.Pattern[str]]:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        # Convert glob to regex (simplified)
-        regex = line.replace(".", r"\.").replace("**/", "(.*/)?").replace("*", "[^/]*").replace("?", "[^/]")
+        # Escape the line first so a crafted .gitignore cannot inject regex
+        # metacharacters (ReDoS). Then restore only the glob tokens we support.
+        regex = re.escape(line)
+        regex = (
+            regex
+            .replace(r"\*\*/", "(?:.*/)?")
+            .replace(r"\*\*", ".*")
+            .replace(r"\*", "[^/]*")
+            .replace(r"\?", "[^/]")
+        )
         if line.endswith("/"):
-            regex = regex.rstrip("/") + "(/|$)"
+            if regex.endswith(r"\/"):
+                regex = regex[:-2] + "(?:/|$)"
+            elif regex.endswith("/"):
+                regex = regex[:-1] + "(?:/|$)"
         try:
             patterns.append(re.compile(regex))
         except re.error as e:

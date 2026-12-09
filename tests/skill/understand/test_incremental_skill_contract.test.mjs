@@ -17,12 +17,20 @@ const analyzer = readFileSync(
 );
 
 describe('incremental execution contract', () => {
-  it.each([skill, hook])('routes inventory and baseline updates through bundled helpers', content => {
-    expect(content).toContain('prepare-incremental.mjs');
-    expect(content).toContain('finalize-incremental.mjs');
-    expect(content).toContain('filesToReanalyze');
-    expect(content).toContain('batch-existing.json');
-    expect(content).toContain('generated-artifact-only');
+  it('routes inventory and baseline updates through bundled helpers', () => {
+    expect(skill).toContain('prepare-incremental.mjs');
+    expect(skill).toContain('--from-meta');
+    expect(skill).toContain('finalize-incremental.mjs');
+    expect(skill).toContain('filesToReanalyze');
+    expect(skill).toContain('batch-existing.json');
+    expect(skill).toContain('generated-artifact-only');
+    expect(skill).not.toContain('LAST_COMMIT_HASH');
+  });
+
+  it('does not leave an unattended update procedure in the hook prompt', () => {
+    expect(hook.toLowerCase()).not.toContain('do not ask');
+    expect(hook).toContain('Automatic graph updates are disabled');
+    expect(hook).not.toContain('prepare-incremental.mjs');
   });
 
   it('skips whole-graph LLM phases for ordinary partial updates', () => {
@@ -42,7 +50,8 @@ describe('incremental execution contract', () => {
     expect(skill).toContain('jump to the `--review` graph-reviewer path in Phase 6');
   });
 
-  it.each([skill, hook])('requires deterministic symbol checking and one targeted repair', content => {
+  it('requires deterministic symbol checking and one targeted repair', () => {
+    const content = skill;
     expect(content).toContain('incremental-symbol-baseline.json');
     expect(content).toContain('validate-incremental-symbols.mjs');
     expect(content).toContain('incremental-symbol-report.json');

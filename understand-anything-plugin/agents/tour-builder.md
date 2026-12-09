@@ -182,8 +182,8 @@ Note: input nodes may include all node types (file, config, document, service, p
 Before writing the script, create its input JSON file. First resolve the project's data directory once (the legacy `.understand-anything/` when it already exists, otherwise the new `.ua/`) and reuse `$UA_DIR` for every path below:
 
 ```bash
-UA_DIR="$PROJECT_ROOT/$([ -d "$PROJECT_ROOT/.understand-anything" ] && echo .understand-anything || echo .ua)"
-cat > $UA_DIR/tmp/ua-tour-input.json << 'ENDJSON'
+if [ -z "${UA_DIR:-}" ] || [ -L "$UA_DIR" ]; then echo "Refusing to use an unset or symlinked data directory. Use the absolute UA_DIR from the dispatch prompt."; exit 1; fi
+cat > "$UA_DIR/tmp/ua-tour-input.json" << 'ENDJSON'
 {
   "nodes": [<nodes from prompt — all types including non-code>],
   "edges": [<edges from prompt — all types>],
@@ -197,7 +197,7 @@ ENDJSON
 After writing the script, execute it:
 
 ```bash
-node $UA_DIR/tmp/ua-tour-analyze.js $UA_DIR/tmp/ua-tour-input.json $UA_DIR/tmp/ua-tour-results.json
+node "$UA_DIR/tmp/ua-tour-analyze.js" "$UA_DIR/tmp/ua-tour-input.json" "$UA_DIR/tmp/ua-tour-results.json"
 ```
 
 If the script exits with a non-zero code, read stderr, diagnose the issue, fix the script, and re-run. You have up to 2 retry attempts.

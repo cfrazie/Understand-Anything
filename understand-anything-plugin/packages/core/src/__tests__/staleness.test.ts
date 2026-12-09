@@ -57,24 +57,37 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("getChangedFiles", () => {
-  it("returns changed file list from git diff", () => {
-    mockedExecFileSync.mockReturnValue("src/index.ts\nsrc/utils.ts\n");
+const VERIFIED = "abc1234abc1234abc1234abc1234abc1234abc12";
 
-    const result = getChangedFiles("/project", "abc123");
+describe("getChangedFiles", () => {
+  it("verifies the stored hash before git diff", () => {
+    mockedExecFileSync.mockImplementation((_cmd, args) => {
+      if (args?.[0] === "rev-parse") return `${VERIFIED}\n`;
+      return "src/index.ts\nsrc/utils.ts\n";
+    });
+
+    const result = getChangedFiles("/project", "abc1234");
 
     expect(result).toEqual(["src/index.ts", "src/utils.ts"]);
     expect(mockedExecFileSync).toHaveBeenCalledWith(
       "git",
-      ["diff", "abc123..HEAD", "--name-only"],
+      ["rev-parse", "--verify", "--end-of-options", "abc1234^{commit}"],
+      { cwd: "/project", encoding: "utf-8" },
+    );
+    expect(mockedExecFileSync).toHaveBeenCalledWith(
+      "git",
+      ["diff", "--name-only", "--end-of-options", VERIFIED, "HEAD"],
       { cwd: "/project", encoding: "utf-8" },
     );
   });
 
   it("returns empty array when no changes", () => {
-    mockedExecFileSync.mockReturnValue("");
+    mockedExecFileSync.mockImplementation((_cmd, args) => {
+      if (args?.[0] === "rev-parse") return `${VERIFIED}\n`;
+      return "";
+    });
 
-    const result = getChangedFiles("/project", "abc123");
+    const result = getChangedFiles("/project", "abc1234");
 
     expect(result).toEqual([]);
   });
@@ -84,17 +97,27 @@ describe("getChangedFiles", () => {
       throw new Error("fatal: bad revision");
     });
 
-    const result = getChangedFiles("/project", "abc123");
+    const result = getChangedFiles("/project", "abc1234");
 
     expect(result).toEqual([]);
+  });
+
+  it("does not invoke git for an option-shaped stored hash", () => {
+    const result = getChangedFiles("/project", "--output=/tmp/pwned");
+
+    expect(result).toEqual([]);
+    expect(mockedExecFileSync).not.toHaveBeenCalled();
   });
 });
 
 describe("isStale", () => {
   it("returns stale when files have changed", () => {
-    mockedExecFileSync.mockReturnValue("src/index.ts\n");
+    mockedExecFileSync.mockImplementation((_cmd, args) => {
+      if (args?.[0] === "rev-parse") return `${VERIFIED}\n`;
+      return "src/index.ts\n";
+    });
 
-    const result = isStale("/project", "abc123");
+    const result = isStale("/project", "abc1234");
 
     expect(result).toEqual({
       stale: true,
@@ -103,9 +126,12 @@ describe("isStale", () => {
   });
 
   it("returns not stale when no files changed", () => {
-    mockedExecFileSync.mockReturnValue("");
+    mockedExecFileSync.mockImplementation((_cmd, args) => {
+      if (args?.[0] === "rev-parse") return `${VERIFIED}\n`;
+      return "";
+    });
 
-    const result = isStale("/project", "abc123");
+    const result = isStale("/project", "abc1234");
 
     expect(result).toEqual({
       stale: false,

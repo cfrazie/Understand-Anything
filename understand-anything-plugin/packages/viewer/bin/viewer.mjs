@@ -30,6 +30,62 @@ const MAX_SOURCE_FILE_BYTES = 1024 * 1024;
 // Legacy directory first — projects analyzed before the `.ua` rename keep
 // their existing `.understand-anything/` data.
 const UA_DIR_CANDIDATES = [".understand-anything", ".ua"];
+const ALLOWED_OUTPUT_LANGUAGES = new Set(["en", "zh", "zh-TW", "ja", "ko", "ru", "vi"]);
+
+function pathHasSymlink(root, target) {
+  const relativePath = path.relative(root, target);
+  if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) return true;
+  let current = root;
+  for (const part of relativePath.split(path.sep)) {
+    if (!part || part === ".") continue;
+    current = path.join(current, part);
+    try {
+      if (fs.lstatSync(current).isSymbolicLink()) return true;
+    } catch (error) {
+      if (error && error.code === "ENOENT") return false;
+      return true;
+    }
+  }
+  return false;
+}
+
+function publicConfig(raw) {
+  const language = raw && typeof raw.outputLanguage === "string" ? raw.outputLanguage : "en";
+  return {
+    autoUpdate: false,
+    outputLanguage: ALLOWED_OUTPUT_LANGUAGES.has(language) ? language : "en",
+  };
+}
+
+function resolveGraphDir(root) {
+  for (const name of UA_DIR_CANDIDATES) {
+    const dir = path.join(root, name);
+    let dirStat;
+    try {
+      dirStat = fs.lstatSync(dir);
+    } catch {
+      continue;
+    }
+    if (dirStat.isSymbolicLink()) {
+      console.error(`Error: ${dir} is a symlink. This copy will not follow it.`);
+      process.exit(1);
+    }
+    if (!dirStat.isDirectory()) continue;
+    const graph = path.join(dir, "knowledge-graph.json");
+    let graphStat;
+    try {
+      graphStat = fs.lstatSync(graph);
+    } catch {
+      continue;
+    }
+    if (graphStat.isSymbolicLink()) {
+      console.error(`Error: ${graph} is a symlink. This copy will not follow it.`);
+      process.exit(1);
+    }
+    if (graphStat.isFile()) return dir;
+  }
+  return null;
+}
 
 // ── CLI args ───────────────────────────────────────────────────────────────
 
@@ -70,9 +126,7 @@ if (!fs.existsSync(DIST_DIR)) {
   process.exit(1);
 }
 
-const graphDir = UA_DIR_CANDIDATES
-  .map((d) => path.join(projectRoot, d))
-  .find((d) => fs.existsSync(path.join(d, "knowledge-graph.json")));
+const graphDir = resolveGraphDir(projectRoot);
 
 if (!graphDir) {
   console.error(
@@ -173,13 +227,16 @@ function readSourceFile(url) {
     return reject("File is not in the knowledge graph", 404);
   }
 
+  if (pathHasSymlink(projectRoot, absoluteFile)) {
+    return reject("Path must stay inside the project");
+  }
   let stat;
   try {
-    stat = fs.statSync(absoluteFile);
+    stat = fs.lstatSync(absoluteFile);
   } catch {
     return reject("File not found", 404);
   }
-  if (!stat.isFile()) return reject("Path is not a file");
+  if (stat.isSymbolicLink() || !stat.isFile()) return reject("Path is not a file");
   if (stat.size > MAX_SOURCE_FILE_BYTES) return reject("File is too large to preview", 413);
 
   const buffer = fs.readFileSync(absoluteFile);
@@ -200,7 +257,13 @@ function readSourceFile(url) {
 
 function serveGraphJson(res, fileName) {
   const candidate = path.join(graphDir, fileName);
-  if (fs.existsSync(candidate)) {
+  let fileStat = null;
+  try {
+    fileStat = fs.lstatSync(candidate);
+  } catch {
+    fileStat = null;
+  }
+  if (fileStat && !fileStat.isSymbolicLink() && fileStat.isFile()) {
     try {
       const raw = JSON.parse(fs.readFileSync(candidate, "utf-8"));
       // Sanitise absolute node filePaths so the developer's directory
@@ -354,7 +417,11 @@ const server = createServer((req, res) => {
     const candidate = path.join(graphDir, "config.json");
     if (fs.existsSync(candidate)) {
       try {
-        sendJson(res, 200, JSON.parse(fs.readFileSync(candidate, "utf-8")));
+        if (pathHasSymlink(graphDir, candidate) || fs.lstatSync(candidate).isSymbolicLink()) {
+          sendJson(res, 200, publicConfig(null));
+          return;
+        }
+        sendJson(res, 200, publicConfig(JSON.parse(fs.readFileSync(candidate, "utf-8"))));
       } catch {
         sendJson(res, 500, { error: "Failed to read config file" });
       }

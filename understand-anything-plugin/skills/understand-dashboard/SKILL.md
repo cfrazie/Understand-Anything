@@ -29,11 +29,12 @@ Start the Understand Anything dashboard to visualize the knowledge graph for the
      exit 1
    fi
 
-   if [ -d "$PROJECT_DIR/.understand-anything" ]; then
-     UA_DIR="$PROJECT_DIR/.understand-anything"
-   else
-     UA_DIR="$PROJECT_DIR/.ua"
+   if [ -L "$PROJECT_DIR/.understand-anything" ] || [ -L "$PROJECT_DIR/.ua" ]; then
+     echo "Refusing to open a symlinked data directory."
+     exit 1
    fi
+   DATA_DIR_NAME=$(node "<SKILL_DIR>/../understand/project-metadata.mjs" "$PROJECT_DIR" --trust-existing --print data-dir) || exit 1
+   UA_DIR="$PROJECT_DIR/$DATA_DIR_NAME"
    ```
 
 2. Check that `$UA_DIR/knowledge-graph.json` exists in the project directory. If not, tell the user:
@@ -107,37 +108,40 @@ Start the Understand Anything dashboard to visualize the knowledge graph for the
    DASHBOARD_DIR="$PLUGIN_ROOT/packages/dashboard"
    ```
 
-4. **Fast path — try the prebuilt viewer first (no install, no build).** Each release ships a self-contained viewer tarball; run it pinned to the installed plugin version:
+4. **Open the dashboard from this checkout.** Do not download a release tarball and do not run `npx` against a GitHub URL. The viewer belongs to this pinned copy:
    ```bash
    : "${PLUGIN_ROOT:?Run step 3 first so PLUGIN_ROOT is set}"
    : "${PROJECT_DIR:?Run step 1 first so PROJECT_DIR is set}"
-   PLUGIN_VERSION=$(node -p "require('$PLUGIN_ROOT/package.json').version")
-   VIEWER_URL="https://github.com/Egonex-AI/Understand-Anything/releases/download/v${PLUGIN_VERSION}/understand-anything-viewer.tgz"
-   npx --yes "$VIEWER_URL" "$PROJECT_DIR"
+   VIEWER_BIN="$PLUGIN_ROOT/packages/viewer/bin/viewer.mjs"
+   if [ ! -f "$VIEWER_BIN" ]; then
+     echo "Error: local viewer not found at $VIEWER_BIN"
+     exit 1
+   fi
+   if [ ! -d "$PLUGIN_ROOT/packages/viewer/dist" ]; then
+     echo "Viewer UI is not built in this checkout. Run step 5, then retry."
+     exit 1
+   fi
+   node "$VIEWER_BIN" "$PROJECT_DIR"
    ```
    Run this in the background. It prints the same `🔑  Dashboard URL` line as the dev server:
    - If the line appears, **skip steps 5-6** and continue at step 7.
-   - If the process exits without printing it (no release asset for this version, or no network), fall back to steps 5-6.
+   - If `packages/viewer/dist` is missing, continue at step 5. Do not fetch a remote viewer.
 
-5. Fallback: install dependencies and build if needed:
+5. Build the local viewer if its `dist/` is missing. Install only with the lockfile. If `--frozen-lockfile` fails, **STOP**. Do not run `pnpm install` without it.
    ```bash
    : "${PLUGIN_ROOT:?Run step 3 first so PLUGIN_ROOT is set}"
-   DASHBOARD_DIR="${DASHBOARD_DIR:-$PLUGIN_ROOT/packages/dashboard}"
-   cd "$DASHBOARD_DIR" && (pnpm install --frozen-lockfile 2>/dev/null || pnpm install)
+   cd "$PLUGIN_ROOT" && pnpm install --frozen-lockfile && pnpm --filter @understand-anything/core build && pnpm --filter understand-anything-viewer build
    ```
-   Then ensure the core package is built (the dashboard depends on it):
-   ```bash
-   : "${PLUGIN_ROOT:?Run step 3 first so PLUGIN_ROOT is set}"
-   cd "$PLUGIN_ROOT" && pnpm --filter @understand-anything/core build
-   ```
+   Then retry step 4. The dev server below is only for when you need the Vite sources instead of the built viewer.
 
-6. Fallback: start the Vite dev server pointing at the project's knowledge graph:
+6. Optional dev server, still from this checkout:
    ```bash
    : "${PROJECT_DIR:?Run step 1 first so PROJECT_DIR is set}"
-   : "${DASHBOARD_DIR:?Run step 5 first so DASHBOARD_DIR is set}"
-   cd "$DASHBOARD_DIR" && GRAPH_DIR="$PROJECT_DIR" npx vite --host 127.0.0.1
+   : "${PLUGIN_ROOT:?Run step 3 first so PLUGIN_ROOT is set}"
+   DASHBOARD_DIR="$PLUGIN_ROOT/packages/dashboard"
+   cd "$DASHBOARD_DIR" && GRAPH_DIR="$PROJECT_DIR" pnpm exec vite --host 127.0.0.1
    ```
-   Run this in the background so the user can continue working.
+   Run this in the background so the user can continue working. `pnpm exec` uses the dependency installed from this lockfile.
 
 7. **Capture the access token URL from the server output.** The server (viewer or Vite) prints a line like:
    ```
@@ -156,7 +160,7 @@ Start the Understand Anything dashboard to visualize the knowledge graph for the
 
 ## Notes
 
-- The fast path (step 4) downloads a version-pinned, self-contained viewer from the GitHub release — nothing is installed into the plugin directory and no build runs
+- Step 4 runs `packages/viewer/bin/viewer.mjs` from this checkout. It does not download a release tarball
 - The dashboard auto-opens in the default browser (both the viewer and Vite's `--open`)
 - If port 5173 is already in use, the next available port is picked (both paths)
 - In the fallback, the `GRAPH_DIR` environment variable tells the dev server where to find the knowledge graph

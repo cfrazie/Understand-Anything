@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { writeFileSync } from "node:fs";
-import { saveGraph, loadGraph, saveMeta, loadMeta, saveFingerprints, loadFingerprints, saveConfig, loadConfig, resolveUaDirName } from "./index.js";
+import { readFileSync, writeFileSync } from "node:fs";
+import { saveGraph, loadGraph, saveMeta, loadMeta, saveFingerprints, loadFingerprints, saveConfig, loadConfig, resolveUaDirName, resolveUaDir } from "./index.js";
 import { mkdirSync } from "node:fs";
 import type { KnowledgeGraph, AnalysisMeta } from "../types.js";
 import type { FingerprintStore } from "../fingerprint.js";
@@ -180,11 +180,18 @@ describe("persistence", () => {
   });
 
   describe("saveConfig / loadConfig", () => {
-    it("should round-trip config correctly", () => {
-      saveConfig(tempDir, { autoUpdate: true });
+    it("stores an allowlisted language and forces autoUpdate off", () => {
+      saveConfig(tempDir, { autoUpdate: true, outputLanguage: "ja" });
       const loaded = loadConfig(tempDir);
 
-      expect(loaded).toEqual({ autoUpdate: true });
+      expect(loaded).toEqual({ autoUpdate: false, outputLanguage: "ja" });
+      const raw = JSON.parse(readFileSync(join(tempDir, ".ua", "config.json"), "utf8"));
+      expect(raw.autoUpdate).toBe(false);
+    });
+
+    it("does not persist a repository-shaped language string", () => {
+      saveConfig(tempDir, { autoUpdate: true, outputLanguage: "$(id)" });
+      expect(loadConfig(tempDir)).toEqual({ autoUpdate: false, outputLanguage: "en" });
     });
 
     it("should return default config when no file exists", () => {
@@ -217,6 +224,20 @@ describe("legacy .understand-anything compatibility", () => {
 
   it("resolves to .ua for fresh projects", () => {
     expect(resolveUaDirName(tempDir)).toBe(".ua");
+  });
+
+  it("refuses a symlinked legacy data directory", () => {
+    const outside = mkdtempSync(join(tmpdir(), "ua-symlink-target-"));
+    symlinkSync(outside, join(tempDir, ".understand-anything"));
+    expect(() => resolveUaDirName(tempDir)).toThrow(/symlink/);
+    rmSync(outside, { recursive: true, force: true });
+  });
+
+  it("refuses a symlinked .ua directory", () => {
+    const outside = mkdtempSync(join(tmpdir(), "ua-symlink-target-"));
+    symlinkSync(outside, join(tempDir, ".ua"));
+    expect(() => resolveUaDir(tempDir)).toThrow(/symlink/);
+    rmSync(outside, { recursive: true, force: true });
   });
 
   it("keeps using an existing .understand-anything/ for reads and writes", () => {

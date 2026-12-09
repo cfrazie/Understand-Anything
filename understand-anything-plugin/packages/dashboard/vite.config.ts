@@ -21,6 +21,45 @@ const MAX_SOURCE_FILE_BYTES = 1024 * 1024;
 // Legacy directory first — projects analyzed before the `.ua` rename keep
 // their existing `.understand-anything/` data.
 const UA_DIR_CANDIDATES = [".understand-anything", ".ua"];
+const ALLOWED_OUTPUT_LANGUAGES = new Set(["en", "zh", "zh-TW", "ja", "ko", "ru", "vi"]);
+
+function pathHasSymlink(root: string, target: string): boolean {
+  const relativePath = path.relative(root, target);
+  if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) return true;
+  let current = root;
+  for (const part of relativePath.split(path.sep)) {
+    if (!part || part === ".") continue;
+    current = path.join(current, part);
+    try {
+      if (fs.lstatSync(current).isSymbolicLink()) return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      return true;
+    }
+  }
+  return false;
+}
+
+function isSafeRegularFile(candidate: string): boolean {
+  const projectRoot = projectRootFromGraphFile(candidate);
+  if (pathHasSymlink(projectRoot, candidate)) return false;
+  try {
+    return fs.lstatSync(candidate).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function publicConfig(raw: unknown): { autoUpdate: false; outputLanguage: string } {
+  const language = raw && typeof raw === "object" && "outputLanguage" in raw
+    && typeof (raw as { outputLanguage?: unknown }).outputLanguage === "string"
+    ? (raw as { outputLanguage: string }).outputLanguage
+    : "en";
+  return {
+    autoUpdate: false,
+    outputLanguage: ALLOWED_OUTPUT_LANGUAGES.has(language) ? language : "en",
+  };
+}
 
 function graphFileCandidates(fileName: string): string[] {
   const graphDir = process.env.GRAPH_DIR;
@@ -35,7 +74,7 @@ function graphFileCandidates(fileName: string): string[] {
 }
 
 function findGraphFile(fileName: string): string | null {
-  return graphFileCandidates(fileName).find((candidate) => fs.existsSync(candidate)) ?? null;
+  return graphFileCandidates(fileName).find((candidate) => isSafeRegularFile(candidate)) ?? null;
 }
 
 function projectRootFromGraphFile(candidate: string): string {
@@ -159,14 +198,17 @@ function readSourceFile(url: URL) {
     return rejectFileRequest("File is not in the knowledge graph", 404);
   }
 
+  if (pathHasSymlink(projectRoot, absoluteFile)) {
+    return rejectFileRequest("Path must stay inside the project");
+  }
   let stat: fs.Stats;
   try {
-    stat = fs.statSync(absoluteFile);
+    stat = fs.lstatSync(absoluteFile);
   } catch {
     return rejectFileRequest("File not found", 404);
   }
 
-  if (!stat.isFile()) return rejectFileRequest("Path is not a file");
+  if (stat.isSymbolicLink() || !stat.isFile()) return rejectFileRequest("Path is not a file");
   if (stat.size > MAX_SOURCE_FILE_BYTES) {
     return rejectFileRequest("File is too large to preview", 413);
   }
@@ -322,10 +364,10 @@ export function createDataEndpointsMiddleware(
     if (pathname === "/config.json") {
       const configCandidates = graphFileCandidates("config.json");
       for (const candidate of configCandidates) {
-        if (fs.existsSync(candidate)) {
+        if (isSafeRegularFile(candidate)) {
           try {
             const raw = JSON.parse(fs.readFileSync(candidate, "utf-8"));
-            sendJson(res, 200, raw);
+            sendJson(res, 200, publicConfig(raw));
             return;
           } catch {
             sendJson(res, 500, { error: "Failed to read config file" });
@@ -348,7 +390,7 @@ export function createDataEndpointsMiddleware(
         ? [path.join(path.dirname(graphFile), "code-lessons.json")]
         : [];
       for (const candidate of lessonsCandidates) {
-        if (!fs.existsSync(candidate)) continue;
+        if (!isSafeRegularFile(candidate)) continue;
         try {
           const raw = fs.readFileSync(candidate, "utf-8");
           res.setHeader("Content-Type", "application/json");
@@ -377,7 +419,7 @@ export function createDataEndpointsMiddleware(
     const candidates = graphFileCandidates(fileName);
 
     for (const candidate of candidates) {
-      if (!fs.existsSync(candidate)) continue;
+      if (!isSafeRegularFile(candidate)) continue;
 
       // FIX 2 — sanitise absolute file paths before sending the JSON.
       // Nodes can contain filePath values like /Users/alice/company/src/auth.ts.

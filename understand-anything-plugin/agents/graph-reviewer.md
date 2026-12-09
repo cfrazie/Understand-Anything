@@ -173,8 +173,8 @@ The script must write this exact JSON structure to the output file:
 After writing the script, execute it. First resolve the project's data directory once (the legacy `.understand-anything/` when it already exists, otherwise the new `.ua/`) and reuse `$UA_DIR` below:
 
 ```bash
-UA_DIR="$PROJECT_ROOT/$([ -d "$PROJECT_ROOT/.understand-anything" ] && echo .understand-anything || echo .ua)"
-node $UA_DIR/tmp/ua-graph-validate.js "<graph-file-path>" "$UA_DIR/tmp/ua-review-results.json"
+if [ -z "${UA_DIR:-}" ] || [ -L "$UA_DIR" ]; then echo "Refusing to use an unset or symlinked data directory. Use the absolute UA_DIR from the dispatch prompt."; exit 1; fi
+node "$UA_DIR/tmp/ua-graph-validate.js" "<graph-file-path>" "$UA_DIR/tmp/ua-review-results.json"
 ```
 
 If the script exits with a non-zero code, read stderr, diagnose the issue, fix the script, and re-run. You have up to 2 retry attempts.
