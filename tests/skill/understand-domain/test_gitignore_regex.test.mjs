@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,5 +36,30 @@ if elapsed > 1:
     ], { encoding: 'utf8' });
     rmSync(root, { recursive: true, force: true });
     expect(result.status, result.stderr).toBe(0);
+  });
+
+  it('does not scan a quarantined data directory as source', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ua-quarantine-'));
+    writeFileSync(join(root, 'app.py'), 'print("keep")\n');
+    const quarantined = join(root, '.ua.untrusted-20261209T010000Z');
+    mkdirSync(quarantined);
+    writeFileSync(join(quarantined, 'dropped.py'), 'print("drop")\n');
+    const result = spawnSync('python3', [
+      '-c',
+      `
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("extract_domain", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+files = mod.scan_file_tree(mod.Path(sys.argv[2]), [])
+print("\\n".join(files))
+`,
+      script,
+      root,
+    ], { encoding: 'utf8' });
+    rmSync(root, { recursive: true, force: true });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('app.py');
+    expect(result.stdout).not.toContain('dropped.py');
   });
 });

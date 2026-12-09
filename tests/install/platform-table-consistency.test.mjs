@@ -23,7 +23,7 @@ function parseShPlatforms(source) {
   if (!heredoc) return [];
   const rows = [];
   for (const line of heredoc[1].split('\n')) {
-    const m = line.match(/^([a-z0-9][a-z0-9-]*)\|([^|]+)\|(per-skill|folder)$/);
+    const m = line.match(/^([a-z0-9][a-z0-9-]*)\|([^|]+)\|(per-skill|folder|copy)$/);
     if (m) rows.push({ id: m[1], target: m[2], style: m[3] });
   }
   return rows;
@@ -39,7 +39,7 @@ function parsePs1Platforms(source) {
   const rows = [];
   for (const line of block[1].split('\n')) {
     const m = line.match(
-      /^\s*([a-z0-9][a-z0-9-]*)\s*=\s*@\{\s*Target\s*=\s*\(Join-Path \$HOME '([^']+)'\);\s*Style\s*=\s*'(per-skill|folder)'\s*\}/,
+      /^\s*([a-z0-9][a-z0-9-]*)\s*=\s*@\{\s*Target\s*=\s*\(Join-Path \$HOME '([^']+)'\);\s*Style\s*=\s*'(per-skill|folder|copy)'\s*\}/,
     );
     if (m) rows.push({ id: m[1], target: m[2], style: m[3] });
   }

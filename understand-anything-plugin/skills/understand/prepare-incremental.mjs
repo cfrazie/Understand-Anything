@@ -96,7 +96,10 @@ function normalizeRelativePath(value) {
 }
 
 function isGeneratedArtifact(path) {
-  return GENERATED_ROOTS.has(path.split('/')[0]);
+  const top = path.split('/')[0];
+  return GENERATED_ROOTS.has(top)
+    || top.startsWith('.ua.untrusted-')
+    || top.startsWith('.understand-anything.untrusted-');
 }
 
 function isImportResolverConfig(path) {

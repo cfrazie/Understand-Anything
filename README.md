@@ -113,10 +113,11 @@ Follow [SAFE-USE.md](SAFE-USE.md). From a reviewed checkout of this fork:
 
 ```bash
 git merge-base --is-ancestor "$(tr -d '[:space:]' < PINNED_BASE)" HEAD
-./install.sh
+./install.sh claude
+claude --plugin-dir "$HOME/.claude/plugins/understand-anything"
 ```
 
-Do not add the upstream marketplace plugin. That install follows a moving branch.
+`./install.sh claude` copies this checkout into `~/.claude/plugins/understand-anything` and does not follow a symlink. Claude Code loads that directory with `--plugin-dir`. You can skip the copy and pass `--plugin-dir` the `understand-anything-plugin` directory inside this checkout. Do not add the upstream marketplace plugin. That install follows a moving branch.
 
 > **Using a local model?** For privacy or enterprise setups, point your platform at a local model provider such as [Ollama](https://docs.ollama.com/integrations) — follow their integration guide to change the model provider.
 
@@ -196,7 +197,7 @@ The script symlinks skills out of the checkout you are in. Restart the CLI or ID
 
 > **Note on invoking skills:** the invocation prefix differs per platform. Most platforms use slash commands (`/understand`), but **Codex uses `$` instead** — type `$understand`, not `/understand`. If neither prefix is recognized on your platform, just ask in plain language: *"Use the understand skill to analyze this project."*
 
-- Supported `<platform>` values: `gemini`, `codex`, `opencode`, `pi`, `openclaw`, `antigravity`, `vibe`, `vscode`, `hermes`, `cline`, `kimi`, `trae`, `nanobot`, `kiro`, `devin`
+- Supported `<platform>` values: `gemini`, `codex`, `opencode`, `pi`, `openclaw`, `antigravity`, `vibe`, `vscode`, `hermes`, `cline`, `kimi`, `trae`, `nanobot`, `kiro`, `devin`, `claude`
 - Do not update with `./install.sh --update`. See [SAFE-USE.md](SAFE-USE.md). An upgrade needs a new security review.
 - Uninstall:
   - macOS / Linux: `./install.sh --uninstall <platform>`
@@ -261,7 +262,7 @@ The full tool reference and examples for other clients are in [`understand-anyth
 
 | Platform | Status | Install Method |
 |----------|--------|----------------|
-| Claude Code | ✅ Supported | `./install.sh` from this reviewed checkout |
+| Claude Code | ✅ Supported | `./install.sh claude`, then `claude --plugin-dir` |
 | Cursor | ✅ Supported | Open this reviewed checkout |
 | VS Code + GitHub Copilot | ✅ Supported | Open this reviewed checkout, or `./install.sh vscode` |
 | Copilot CLI | ✅ Supported | `./install.sh vscode` |

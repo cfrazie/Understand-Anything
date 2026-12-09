@@ -30,6 +30,13 @@ describe("IgnoreFilter", () => {
       expect(DEFAULT_IGNORE_PATTERNS).toContain(".understandignore");
     });
 
+    it("ignores quarantined analysis directories and keeps source files", () => {
+      const filter = createIgnoreFilter(testDir);
+      expect(filter.isIgnored(".ua.untrusted-20261209T010000Z/knowledge-graph.json")).toBe(true);
+      expect(filter.isIgnored(".understand-anything.untrusted-20261209T010000Z/meta.json")).toBe(true);
+      expect(filter.isIgnored("src/app.ts")).toBe(false);
+    });
+
     it("contains obj for .NET", () => {
       expect(DEFAULT_IGNORE_PATTERNS).toContain("obj/");
     });

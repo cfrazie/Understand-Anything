@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -24,6 +25,28 @@ describe('install.sh stays on the reviewed checkout', () => {
     });
     expect(result.status).not.toBe(0);
     expect(`${result.stdout}${result.stderr}`).toMatch(/security review/i);
+  });
+
+  it('copies the plugin for Claude Code instead of symlinking it', () => {
+    const home = mkdtempSync(join(tmpdir(), 'ua-claude-home-'));
+    const result = spawnSync('bash', [installSh, 'claude'], {
+      cwd: repoRoot,
+      env: { ...process.env, HOME: home },
+      encoding: 'utf8',
+    });
+    const dest = join(home, '.claude', 'plugins', 'understand-anything');
+    try {
+      expect(result.status, result.stderr).toBe(0);
+      expect(lstatSync(dest).isSymbolicLink()).toBe(false);
+      expect(readFileSync(join(dest, '.claude-plugin', 'plugin.json'), 'utf8')).toContain('understand-anything');
+      expect(readFileSync(join(dest, '.fork-pinned-base'), 'utf8').trim()).toBe(
+        readFileSync(join(repoRoot, 'PINNED_BASE'), 'utf8').trim(),
+      );
+      expect(result.stdout).toContain('--plugin-dir');
+      expect(result.stdout).not.toContain('marketplace add');
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it('refuses a piped invocation', () => {

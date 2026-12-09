@@ -71,6 +71,18 @@ SKIP_DIRS = {
     "Pods", "DerivedData", ".gradle", "bin", "obj",
 }
 
+def is_skipped_dir(name: str) -> bool:
+    """Skip live analysis dirs and quarantined copies of them.
+
+    Quarantine renames `.ua` to `.ua.untrusted-<stamp>` (and the same for
+    `.understand-anything`). Those copies are discarded graph data, not source.
+    """
+    return (
+        name in SKIP_DIRS
+        or name.startswith(".ua.untrusted-")
+        or name.startswith(".understand-anything.untrusted-")
+    )
+
 # Files that reveal project metadata
 METADATA_FILES = [
     "package.json", "Cargo.toml", "go.mod", "pyproject.toml",
@@ -199,7 +211,7 @@ def scan_file_tree(
                 continue
             rel = str(entry.relative_to(root))
             if entry.is_dir():
-                if entry.name in SKIP_DIRS:
+                if is_skipped_dir(entry.name):
                     continue
                 if is_ignored(rel + "/", gitignore_patterns):
                     continue

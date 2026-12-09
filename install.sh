@@ -44,6 +44,7 @@ trae|$HOME/.trae/skills|per-skill
 nanobot|$HOME/.nanobot/workspace/skills|per-skill
 kiro|$HOME/.kiro/skills|per-skill
 devin|$HOME/.agents/skills|per-skill
+claude|$HOME/.claude/plugins/understand-anything|copy
 EOF
 }
 
@@ -188,12 +189,57 @@ link_plugin_root() {
   fi
 }
 
+install_claude() {
+  require_reviewed_checkout
+  local src="$REPO_DIR/understand-anything-plugin"
+  local dest="$HOME/.claude/plugins/understand-anything"
+  if [[ ! -f "$src/.claude-plugin/plugin.json" ]]; then
+    printf 'Plugin manifest not found: %s\n' "$src/.claude-plugin/plugin.json" >&2
+    exit 1
+  fi
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  # Copy the real tree. Claude Code does not follow a symlinked plugin root.
+  # Leave dependency and build output behind; this checkout stays the source.
+  tar -C "$src" \
+    --exclude node_modules \
+    --exclude dist \
+    --exclude coverage \
+    -cf - . | tar -C "$dest" -xf -
+  tr -d '[:space:]' < "$REPO_DIR/PINNED_BASE" > "$dest/.fork-pinned-base"
+  printf '\n✓ Installed a copy of this reviewed checkout for Claude Code\n'
+  printf '  %s\n' "$dest"
+  printf '\n  Start Claude Code with that copy:\n'
+  printf '    claude --plugin-dir %q\n' "$dest"
+  printf '\n  Or load this checkout directly (no second copy):\n'
+  printf '    claude --plugin-dir %q\n' "$src"
+  printf '\n  Do not install the upstream marketplace plugin. Re-run ./install.sh claude\n'
+  printf '  only after a new security review. See SAFE-USE.md.\n'
+}
+
+uninstall_claude() {
+  local dest="$HOME/.claude/plugins/understand-anything"
+  if [[ -f "$dest/.fork-pinned-base" ]]; then
+    rm -rf "$dest"
+    printf '  ✓ removed %s\n' "$dest"
+  elif [[ -e "$dest" ]]; then
+    printf '  • %s was not created by this installer; left in place\n' "$dest"
+  else
+    printf '  • no Claude Code copy at %s\n' "$dest"
+  fi
+}
+
 cmd_install() {
   local id="$1"
   local row target style
   row="$(resolve_platform "$id")"
   target="$(printf '%s\n' "$row" | cut -d'|' -f2)"
   style="$(printf '%s\n' "$row" | cut -d'|' -f3)"
+
+  if [[ "$id" == "claude" ]]; then
+    install_claude
+    return
+  fi
 
   require_reviewed_checkout
   printf -- '→ Linking skills for %s (%s → %s)\n' "$id" "$style" "$target"
@@ -254,6 +300,12 @@ cmd_uninstall() {
   row="$(resolve_platform "$id")"
   target="$(printf '%s\n' "$row" | cut -d'|' -f2)"
   style="$(printf '%s\n' "$row" | cut -d'|' -f3)"
+
+  if [[ "$id" == "claude" ]]; then
+    printf -- '→ Removing Claude Code copy\n'
+    uninstall_claude
+    return
+  fi
 
   printf -- '→ Removing skill links for %s\n' "$id"
   unlink_skills "$target" "$style"

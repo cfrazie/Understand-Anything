@@ -46,6 +46,7 @@ $Platforms = [ordered]@{
     nanobot     = @{ Target = (Join-Path $HOME '.nanobot\workspace\skills');  Style = 'per-skill' }
     kiro        = @{ Target = (Join-Path $HOME '.kiro\skills');               Style = 'per-skill' }
     devin       = @{ Target = (Join-Path $HOME '.agents\skills');             Style = 'per-skill' }
+    claude      = @{ Target = (Join-Path $HOME '.claude\plugins\understand-anything'); Style = 'copy' }
 }
 
 function Show-Usage {
@@ -202,7 +203,61 @@ function ConvertTo-FileUri([string]$Path) {
     return 'file:///' + ($Path -replace '\\', '/')
 }
 
+function Copy-PluginTree([string]$Src, [string]$Dest) {
+    New-Item -ItemType Directory -Path $Dest -Force | Out-Null
+    Get-ChildItem -LiteralPath $Src -Force | ForEach-Object {
+        if ($_.Name -in @('node_modules', 'dist', 'coverage')) { return }
+        $target = Join-Path $Dest $_.Name
+        if ($_.PSIsContainer) {
+            Copy-PluginTree $_.FullName $target
+        } else {
+            Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+        }
+    }
+}
+
+function Install-Claude {
+    Require-ReviewedCheckout
+    $src = Join-Path $RepoDir 'understand-anything-plugin'
+    $manifest = Join-Path $src '.claude-plugin\plugin.json'
+    if (-not (Test-Path -LiteralPath $manifest)) {
+        Write-Error "Plugin manifest not found: $manifest"
+    }
+    $dest = Join-Path $HOME '.claude\plugins\understand-anything'
+    if (Test-Path -LiteralPath $dest) {
+        Remove-Item -LiteralPath $dest -Recurse -Force
+    }
+    Copy-PluginTree $src $dest
+    $pin = (Get-Content -LiteralPath (Join-Path $RepoDir 'PINNED_BASE') -Raw).Trim()
+    Set-Content -LiteralPath (Join-Path $dest '.fork-pinned-base') -Value $pin -NoNewline
+    Write-Host "`nOK Installed a copy of this reviewed checkout for Claude Code"
+    Write-Host "  $dest"
+    Write-Host "`n  Start Claude Code with that copy:"
+    Write-Host "    claude --plugin-dir `"$dest`""
+    Write-Host "`n  Or load this checkout directly (no second copy):"
+    Write-Host "    claude --plugin-dir `"$src`""
+    Write-Host "`n  Do not install the upstream marketplace plugin. Re-run .\install.ps1 claude"
+    Write-Host '  only after a new security review. See SAFE-USE.md.'
+}
+
+function Uninstall-Claude {
+    $dest = Join-Path $HOME '.claude\plugins\understand-anything'
+    $marker = Join-Path $dest '.fork-pinned-base'
+    if (Test-Path -LiteralPath $marker) {
+        Remove-Item -LiteralPath $dest -Recurse -Force
+        Write-Host "  OK removed $dest"
+    } elseif (Test-Path -LiteralPath $dest) {
+        Write-Host "  * $dest was not created by this installer; left in place"
+    } else {
+        Write-Host "  * no Claude Code copy at $dest"
+    }
+}
+
 function Cmd-Install([string]$Id) {
+    if ($Id -eq 'claude') {
+        Install-Claude
+        return
+    }
     $cfg = Resolve-Platform $Id
     Require-ReviewedCheckout
     Write-Host "-> Linking skills for $Id ($($cfg.Style) -> $($cfg.Target))"
@@ -255,6 +310,11 @@ function Cmd-Install([string]$Id) {
 }
 
 function Cmd-Uninstall([string]$Id) {
+    if ($Id -eq 'claude') {
+        Write-Host '-> Removing Claude Code copy'
+        Uninstall-Claude
+        return
+    }
     $cfg = Resolve-Platform $Id
     Write-Host "-> Removing skill links for $Id"
     Unlink-Skills $cfg.Target $cfg.Style

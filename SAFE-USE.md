@@ -30,10 +30,13 @@ Clone the fork, check out a commit you have reviewed (the base above, or a later
 git clone https://github.com/cfrazie/Understand-Anything.git
 cd Understand-Anything
 git checkout <reviewed-commit>
-./install.sh
+./install.sh claude
+claude --plugin-dir "$HOME/.claude/plugins/understand-anything"
 ```
 
-On Windows, from that same checkout: `.\install.ps1`
+`./install.sh claude` copies `understand-anything-plugin` into `~/.claude/plugins/understand-anything`. The copy is a real directory, not a symlink. Claude Code loads it with `--plugin-dir`. To skip the copy, point `--plugin-dir` at `understand-anything-plugin` inside this checkout. Other platforms use `./install.sh <platform>` from the same checkout. On Windows: `.\install.ps1 claude`.
+
+Re-run that install only after a new security review of the commit you are on.
 
 `./install.sh --update` and `.\install.ps1 -Update` refuse to run. They do not `git pull`.
 
