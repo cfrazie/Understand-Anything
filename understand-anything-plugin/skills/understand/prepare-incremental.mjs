@@ -3,8 +3,13 @@
  * Prepare a deterministic incremental /understand update.
  *
  * Usage:
+ *   node prepare-incremental.mjs <projectRoot> --from-meta
+ *     [--exclude <comma-separated-patterns>]
  *   node prepare-incremental.mjs <projectRoot> <baseCommit>
  *     [--exclude <comma-separated-patterns>]
+ *
+ * Prefer --from-meta. It reads gitCommitHash inside this process and verifies
+ * it with git. Callers must not interpolate a stored hash into a shell command.
  *
  * Writes under <UA_DIR>/intermediate:
  *   - incremental-plan.json
@@ -35,6 +40,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { readVerifiedCommitHash } from './trusted-metadata.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pluginRoot = resolve(__dirname, '../..');
@@ -90,7 +96,10 @@ function normalizeRelativePath(value) {
 }
 
 function isGeneratedArtifact(path) {
-  return GENERATED_ROOTS.has(path.split('/')[0]);
+  const top = path.split('/')[0];
+  return GENERATED_ROOTS.has(top)
+    || top.startsWith('.ua.untrusted-')
+    || top.startsWith('.understand-anything.untrusted-');
 }
 
 function isImportResolverConfig(path) {
@@ -455,24 +464,37 @@ function pruneExistingGraph(graph, pathsToReplace, importPathsToRefresh = new Se
 function parseArgs(argv) {
   const positionals = [];
   const excludePatterns = [];
+  let fromMeta = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--exclude') {
       const value = argv[++i];
       if (!value || value.startsWith('--')) throw new Error('--exclude requires patterns');
       excludePatterns.push(...value.split(',').map(item => item.trim()).filter(Boolean));
+    } else if (arg === '--from-meta') {
+      fromMeta = true;
     } else if (arg.startsWith('--')) {
       throw new Error(`Unknown option: ${arg}`);
     } else {
       positionals.push(arg);
     }
   }
-  if (positionals.length !== 2) {
+  if (fromMeta && positionals.length !== 1) {
+    throw new Error(
+      'Usage: node prepare-incremental.mjs <projectRoot> --from-meta [--exclude <patterns>]',
+    );
+  }
+  if (!fromMeta && positionals.length !== 2) {
     throw new Error(
       'Usage: node prepare-incremental.mjs <projectRoot> <baseCommit> [--exclude <patterns>]',
     );
   }
-  return { projectRoot: positionals[0], baseCommit: positionals[1], excludePatterns };
+  return {
+    projectRoot: positionals[0],
+    baseCommit: fromMeta ? null : positionals[1],
+    fromMeta,
+    excludePatterns,
+  };
 }
 
 async function main() {
@@ -482,7 +504,15 @@ async function main() {
   const intermediateDir = join(uaDir, 'intermediate');
   mkdirSync(intermediateDir, { recursive: true });
 
-  const baseCommit = resolveCommit(projectRoot, args.baseCommit);
+  const requestedBase = args.fromMeta
+    ? readVerifiedCommitHash(projectRoot)
+    : args.baseCommit;
+  if (!requestedBase) {
+    throw new Error(
+      'No verified gitCommitHash in project metadata. Do not pass a stored hash through the shell; run a full analysis.',
+    );
+  }
+  const baseCommit = resolveCommit(projectRoot, requestedBase);
   const headCommit = resolveCommit(projectRoot, 'HEAD');
   const dirtyPaths = relevantWorktreeChanges(projectRoot, args.excludePatterns);
   if (dirtyPaths.length > 0) {

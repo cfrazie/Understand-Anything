@@ -33,6 +33,9 @@
  *                         additionally exclude from the scan.
  *   --exclude-analysis-data  Always exclude persistent `.ua/` and legacy
  *                            `.understand-anything/` analysis data.
+ *                            Quarantine directories (`.ua.untrusted-*` and
+ *                            `.understand-anything.untrusted-*`) are always
+ *                            excluded, with or without this flag.
  *
  * Output JSON (subset of what project-scanner.md Phase 1 expects — the LLM
  * agent merges this with Step A's narrative fields and Step C's importMap to
@@ -513,6 +516,16 @@ function enumerateViaGit(projectRoot) {
     .map(toPosix);
 }
 
+function isQuarantineDirName(name) {
+  return name.startsWith('.ua.untrusted-')
+    || name.startsWith('.understand-anything.untrusted-');
+}
+
+function isQuarantinePath(rel) {
+  const top = rel.split('/')[0];
+  return isQuarantineDirName(top);
+}
+
 /**
  * Recursive directory walker — fallback when `git ls-files` is unavailable
  * (no git, not a repo, or git refused). Skips hard-coded "obviously bad"
@@ -554,7 +567,7 @@ function enumerateViaWalk(projectRoot) {
     entries.sort((a, b) => compareStableStrings(a.name, b.name));
     for (const ent of entries) {
       if (ent.isDirectory()) {
-        if (HARD_SKIP_DIRS.has(ent.name)) continue;
+        if (HARD_SKIP_DIRS.has(ent.name) || isQuarantineDirName(ent.name)) continue;
         walk(join(absDir, ent.name));
       } else if (ent.isFile()) {
         const rel = toPosix(relative(projectRoot, join(absDir, ent.name)));
@@ -761,11 +774,11 @@ async function main() {
   const failures = [];
 
   // 1. Enumerate. Either git ls-files or recursive walk.
-  const candidates = enumerateFiles(projectRoot).filter(
-    rel =>
-      !excludeAnalysisData ||
-      (!rel.startsWith('.ua/') && !rel.startsWith('.understand-anything/')),
-  );
+  const candidates = enumerateFiles(projectRoot).filter((rel) => {
+    if (isQuarantinePath(rel)) return false;
+    if (!excludeAnalysisData) return true;
+    return !rel.startsWith('.ua/') && !rel.startsWith('.understand-anything/');
+  });
 
   // 2. Filter via createIgnoreFilter (defaults + .understandignore + CLI excludes).
   //    Build a defaults-only filter in parallel to count user-driven drops.

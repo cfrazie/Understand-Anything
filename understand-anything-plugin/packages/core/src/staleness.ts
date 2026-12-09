@@ -74,8 +74,12 @@ const PROJECT_PATHSPEC = [
   ".",
   ":(exclude).understand-anything",
   ":(exclude).understand-anything/**",
+  ":(exclude).understand-anything.untrusted-*",
+  ":(exclude).understand-anything.untrusted-*/**",
   ":(exclude).ua",
   ":(exclude).ua/**",
+  ":(exclude).ua.untrusted-*",
+  ":(exclude).ua.untrusted-*/**",
 ] as const;
 
 class GitCommandError extends Error {
@@ -362,16 +366,28 @@ function parseChangedFiles(output: string): string[] {
  * Get the list of files that changed between a given commit and HEAD.
  * Returns an empty array if there are no changes or if git encounters an error.
  */
+const SAFE_COMMIT = /^[0-9a-f]{7,64}$/i;
+
 export function getChangedFiles(
   projectDir: string,
   lastCommitHash: string,
 ): string[] {
+  // A stored gitCommitHash is repository data. Reject option-shaped values
+  // before git sees them, then use only the commit id rev-parse verified.
+  if (!SAFE_COMMIT.test(lastCommitHash)) return [];
   try {
-    const output = execFileSync("git", ["diff", `${lastCommitHash}..HEAD`, "--name-only"], {
-      cwd: projectDir,
-      encoding: "utf-8",
-    });
-    return parseChangedFiles(output);
+    const verified = execFileSync(
+      "git",
+      ["rev-parse", "--verify", "--end-of-options", `${lastCommitHash}^{commit}`],
+      { cwd: projectDir, encoding: "utf-8" },
+    ).toString().trim();
+    if (!SAFE_COMMIT.test(verified)) return [];
+    const output = execFileSync(
+      "git",
+      ["diff", "--name-only", "--end-of-options", verified, "HEAD"],
+      { cwd: projectDir, encoding: "utf-8" },
+    );
+    return parseChangedFiles(output.toString());
   } catch {
     return [];
   }

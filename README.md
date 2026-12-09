@@ -1,5 +1,7 @@
 <h1 align="center">Understand Anything</h1>
 
+> **This fork** (<https://github.com/cfrazie/Understand-Anything>) is pinned to reviewed commit `772c02e7e29f686adeb863a6424ad34d119bc8bc`. Read [SAFE-USE.md](SAFE-USE.md) before installing. Do not use `curl | bash`, `iwr | iex`, a plugin marketplace that follows floating `main`, `install.sh --update`, or `npx` of a release tarball. Automatic graph updates are disabled. Upstream is [Egonex-AI/Understand-Anything](https://github.com/Egonex-AI/Understand-Anything) (MIT). Do not pull that repository's later `main` onto this copy.
+
 <p align="center">
   <strong>Turn any codebase, knowledge base, or docs into an interactive knowledge graph you can explore, search, and ask questions about.</strong>
   <br />
@@ -105,12 +107,17 @@ Point `/understand-knowledge` at a [Karpathy-pattern LLM wiki](https://gist.gith
 
 ## 🚀 Quick Start
 
-### 1. Install the plugin
+### 1. Install from this checkout
+
+Follow [SAFE-USE.md](SAFE-USE.md). From a reviewed checkout of this fork:
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
-/plugin install understand-anything
+git merge-base --is-ancestor "$(tr -d '[:space:]' < PINNED_BASE)" HEAD
+./install.sh claude
+claude --plugin-dir "$HOME/.claude/plugins/understand-anything"
 ```
+
+`./install.sh claude` copies this checkout into `~/.claude/plugins/understand-anything` and does not follow a symlink. Claude Code loads that directory with `--plugin-dir`. You can skip the copy and pass `--plugin-dir` the `understand-anything-plugin` directory inside this checkout. Do not add the upstream marketplace plugin. That install follows a moving branch.
 
 > **Using a local model?** For privacy or enterprise setups, point your platform at a local model provider such as [Ollama](https://docs.ollama.com/integrations) — follow their integration guide to change the model provider.
 
@@ -172,9 +179,6 @@ An interactive web dashboard opens with your codebase visualized as a graph — 
 # Re-run anytime — incremental by default (only re-analyzes changed files)
 /understand
 
-# Auto-update on every commit via a post-commit hook
-/understand --auto-update
-
 # Scope to a subdirectory (for huge monorepos)
 /understand src/frontend
 ```
@@ -183,70 +187,40 @@ An interactive web dashboard opens with your codebase visualized as a graph — 
 
 ## 🌐 Multi-Platform Installation
 
-Understand-Anything works across multiple AI coding platforms.
-
-### Claude Code (Native)
+Link skills from a reviewed checkout of this fork. The steps and the platforms `./install.sh` accepts are in [SAFE-USE.md](SAFE-USE.md). `./install.sh --update` does not pull. Do not pipe a remote install script.
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
-/plugin install understand-anything
+./install.sh codex
 ```
 
-
-### One-line install (Codex / OpenCode / OpenClaw / Antigravity / Gemini CLI / Pi Agent / Vibe CLI / VS Code Copilot / Hermes / Cline / KIMI CLI / Trae / Nanobot / Kiro / Devin)
-
-
-**macOS / Linux:**
-```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash
-# or skip the prompt by passing the platform:
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s codex
-```
-
-**Windows (PowerShell):**
-```powershell
-iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.ps1 | iex
-```
-
-The installer clones the repo to `~/.understand-anything/repo` and creates the right symlinks for the chosen platform. Restart your CLI/IDE afterwards.
+The script symlinks skills out of the checkout you are in. Restart the CLI or IDE afterwards.
 
 > **Note on invoking skills:** the invocation prefix differs per platform. Most platforms use slash commands (`/understand`), but **Codex uses `$` instead** — type `$understand`, not `/understand`. If neither prefix is recognized on your platform, just ask in plain language: *"Use the understand skill to analyze this project."*
 
-- Supported `<platform>` values: `gemini`, `codex`, `opencode`, `pi`, `openclaw`, `antigravity`, `vibe`, `vscode`, `hermes`, `cline`, `kimi`, `trae`, `nanobot`, `kiro`, `devin`
-- Update later:
-  - macOS / Linux: `./install.sh --update`
-  - Windows: `& "$HOME/.understand-anything/repo/install.ps1" -Update`
+- Supported `<platform>` values: `gemini`, `codex`, `opencode`, `pi`, `openclaw`, `antigravity`, `vibe`, `vscode`, `hermes`, `cline`, `kimi`, `trae`, `nanobot`, `kiro`, `devin`, `claude`
+- Do not update with `./install.sh --update`. See [SAFE-USE.md](SAFE-USE.md). An upgrade needs a new security review.
 - Uninstall:
   - macOS / Linux: `./install.sh --uninstall <platform>`
-  - Windows: `& "$HOME/.understand-anything/repo/install.ps1" -Uninstall <platform>`
+  - Windows, from this checkout: `.\install.ps1 -Uninstall <platform>`
 
 ### Cursor
 
-Cursor auto-discovers the plugin via `.cursor-plugin/plugin.json` when this repo is cloned. No manual installation needed — just clone and open in Cursor.
-
-If auto-discovery doesn't pick it up, install it manually: open **Cursor Settings → Plugins**, paste `https://github.com/Egonex-AI/Understand-Anything` into the search field, and add it from there.
+Cursor can load this plugin from a reviewed checkout of this fork via `.cursor-plugin/plugin.json`. Clone this fork, check `PINNED_BASE`, and open that checkout. Do not add `https://github.com/Egonex-AI/Understand-Anything` from the plugin search. That entry follows upstream's default branch.
 
 ### VS Code + GitHub Copilot
 
-```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
-/plugin install understand-anything@understand-anything
-```
+VS Code with GitHub Copilot can load this plugin from a reviewed checkout of this fork via `.copilot-plugin/plugin.json`. Do not marketplace-install upstream.
 
-VS Code with GitHub Copilot (v1.108+) auto-discovers the plugin via `.copilot-plugin/plugin.json` when this repo is cloned. No manual installation needed — just clone and open in VS Code.
-
-For personal skills (available across all projects), run the `install.sh` above with the `vscode` platform.
+For personal skills, run `./install.sh vscode` from this checkout.
 
 ### Copilot CLI
 
-```bash
-copilot plugin install Egonex-AI/Understand-Anything:understand-anything-plugin
-```
+From this checkout, `./install.sh vscode` links the skills. Do not `copilot plugin install` the upstream repository.
 
 ### Kiro CLI / IDE
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s kiro
+./install.sh kiro
 ```
 
 After installation:
@@ -259,12 +233,7 @@ For personal skills (available across all projects), run the `install.sh` above 
 
 Devin support comes in two parts: a **plugin** that generates graphs, and an optional **MCP server** for querying them and opening dashboards.
 
-**Plugin (recommended).** You get the namespaced `/understand-anything:*` skills, the post-commit auto-update hooks, and the analysis subagents. Devin loads the plugin through its Claude-plugin compatibility:
-
-```bash
-devin auth login   # plugin management requires sign-in
-devin plugins install Egonex-AI/Understand-Anything#understand-anything-plugin
-```
+**Plugin.** Point Devin at this reviewed checkout. Automatic update hooks are not registered. Do not `devin plugins install` the upstream repository.
 
 Then, in any project:
 
@@ -272,9 +241,9 @@ Then, in any project:
 /understand-anything:understand
 ```
 
-**Skills only.** This uses the one-line installer above with the `devin` platform. It symlinks the skills into `~/.agents/skills/`, which Devin loads globally, and gives you un-namespaced `/understand`, `/understand-chat`, etc. It does not register the auto-update hooks.
+**Skills only.** From this checkout, `./install.sh devin` symlinks the skills into `~/.agents/skills/`.
 
-**MCP server (optional).** It serves an existing graph to Devin (status / search / explain / diff / onboard / dashboard). Build the workspace once (`pnpm install && pnpm -r build`), then register the server in the project's `.devin/config.json`:
+**MCP server (optional).** It serves an existing graph to Devin (status / search / explain / diff / onboard / dashboard). Build from this checkout with `pnpm install --frozen-lockfile` and `pnpm -r build`, then register the server in the project's `.devin/config.json`:
 
 ```json
 {
@@ -293,24 +262,24 @@ The full tool reference and examples for other clients are in [`understand-anyth
 
 | Platform | Status | Install Method |
 |----------|--------|----------------|
-| Claude Code | ✅ Native | Plugin marketplace |
-| Cursor | ✅ Supported | Auto-discovery |
-| VS Code + GitHub Copilot | ✅ Supported | Auto-discovery |
-| Copilot CLI | ✅ Supported | Plugin install |
-| Codex | ✅ Supported | `install.sh codex` |
-| OpenCode | ✅ Supported | `install.sh opencode` |
-| OpenClaw | ✅ Supported | `install.sh openclaw` |
-| Antigravity | ✅ Supported | `install.sh antigravity` |
-| Gemini CLI | ✅ Supported | `install.sh gemini` |
-| Pi Agent | ✅ Supported | `install.sh pi` |
-| Vibe CLI | ✅ Supported | `install.sh vibe` |
-| Hermes | ✅ Supported | `install.sh hermes` |
-| Cline | ✅ Supported | `install.sh cline` |
-| KIMI CLI | ✅ Supported | `install.sh kimi` |
-| Trae | ✅ Supported | `install.sh trae` |
-| Nanobot | ✅ Supported | `install.sh nanobot` |
-| Kiro CLI / IDE | ✅ Supported | `install.sh kiro` |
-| Devin | ✅ Supported | `devin plugins install` or `install.sh devin` |
+| Claude Code | ✅ Supported | `./install.sh claude`, then `claude --plugin-dir` |
+| Cursor | ✅ Supported | Open this reviewed checkout |
+| VS Code + GitHub Copilot | ✅ Supported | Open this reviewed checkout, or `./install.sh vscode` |
+| Copilot CLI | ✅ Supported | `./install.sh vscode` |
+| Codex | ✅ Supported | `./install.sh codex` |
+| OpenCode | ✅ Supported | `./install.sh opencode` |
+| OpenClaw | ✅ Supported | `./install.sh openclaw` |
+| Antigravity | ✅ Supported | `./install.sh antigravity` |
+| Gemini CLI | ✅ Supported | `./install.sh gemini` |
+| Pi Agent | ✅ Supported | `./install.sh pi` |
+| Vibe CLI | ✅ Supported | `./install.sh vibe` |
+| Hermes | ✅ Supported | `./install.sh hermes` |
+| Cline | ✅ Supported | `./install.sh cline` |
+| KIMI CLI | ✅ Supported | `./install.sh kimi` |
+| Trae | ✅ Supported | `./install.sh trae` |
+| Nanobot | ✅ Supported | `./install.sh nanobot` |
+| Kiro CLI / IDE | ✅ Supported | `./install.sh kiro` |
+| Devin | ✅ Supported | `./install.sh devin` from this checkout |
 
 
 ---
@@ -321,14 +290,14 @@ The graph is just JSON — **commit it once, and teammates skip the pipeline**. 
 
 > **Example:** [GoogleCloudPlatform/microservices-demo](https://github.com/GoogleCloudPlatform/microservices-demo) — Go / Java / Python / Node reference with a committed graph.
 
-**What to commit:** everything in `.ua/` *except* `intermediate/` and `diff-overlay.json` (those are local scratch). (Legacy projects use `.understand-anything/` — substitute that directory name below if it's the one present.)
+**What to commit:** a graph you generated, if you want teammates to see it. Do not treat a graph that arrived with someone else's repository as trusted. See [SAFE-USE.md](SAFE-USE.md). Leave out `intermediate/` and `diff-overlay.json`. (Legacy projects use `.understand-anything/` — substitute that directory name below if it's the one present.)
 
 ```gitignore
 .ua/intermediate/
 .ua/diff-overlay.json
 ```
 
-**Keep it fresh:** enable `/understand --auto-update` — a post-commit hook incrementally patches the graph so each commit lands with a matching graph. Or re-run `/understand` manually before releases.
+**Keep it fresh:** re-run `/understand` yourself when you want a refresh. This fork does not register a post-commit auto-update hook.
 
 **Large graphs (10 MB+):** track with **git-lfs**.
 
@@ -343,12 +312,12 @@ git add .gitattributes .ua/
 Once a graph has been generated and committed, anyone on the team can open it with one command — no Claude Code, no LLM, no API key. Only Node.js (>= 18) is required:
 
 ```bash
-npx https://github.com/Egonex-AI/Understand-Anything/releases/latest/download/understand-anything-viewer.tgz /path/to/analyzed/project
+node understand-anything-plugin/packages/viewer/bin/viewer.mjs /path/to/analyzed/project
 ```
 
 The terminal prints a tokenized URL (`http://127.0.0.1:5173/?token=…`) and opens the full interactive dashboard in your browser. The project directory (default: current directory) must contain the committed data directory (`.ua/`, or legacy `.understand-anything/`). Everything is served read-only from local disk — no LLM calls, no data leaves your machine.
 
-Working from a clone instead? `pnpm install && pnpm --filter @understand-anything/core build`, then `GRAPH_DIR=/path/to/analyzed/project pnpm dev:dashboard` does the same via the Vite dev server.
+From this checkout, `pnpm install --frozen-lockfile && pnpm --filter @understand-anything/core build`, then `GRAPH_DIR=/path/to/analyzed/project pnpm dev:dashboard` starts the Vite dev server. Do not fall back to an unpinned `pnpm install` if the frozen install fails.
 
 ---
 

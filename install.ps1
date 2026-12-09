@@ -8,8 +8,9 @@
 .EXAMPLE
   ./install.ps1                       # prompt for platform
   ./install.ps1 codex                 # install for codex
-  ./install.ps1 -Update               # pull latest changes
   ./install.ps1 -Uninstall codex      # remove links for codex
+
+This fork does not support iwr | iex or -Update. See SAFE-USE.md.
 #>
 
 param(
@@ -22,8 +23,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$RepoUrl    = if ($env:UA_REPO_URL) { $env:UA_REPO_URL } else { 'https://github.com/Egonex-AI/Understand-Anything.git' }
-$RepoDir    = if ($env:UA_DIR)      { $env:UA_DIR }      else { Join-Path $HOME '.understand-anything\repo' }
+if (-not $PSCommandPath) {
+    Write-Error 'Refusing to run from a pipe or a remote one-liner. Clone a reviewed commit and run .\install.ps1 from that checkout. See SAFE-USE.md.'
+}
+$RepoDir    = Split-Path -Parent $PSCommandPath
 $PluginLink = Join-Path $HOME '.understand-anything-plugin'
 
 # Platform table - Target = skills directory; Style = "per-skill" | "folder"
@@ -43,6 +46,7 @@ $Platforms = [ordered]@{
     nanobot     = @{ Target = (Join-Path $HOME '.nanobot\workspace\skills');  Style = 'per-skill' }
     kiro        = @{ Target = (Join-Path $HOME '.kiro\skills');               Style = 'per-skill' }
     devin       = @{ Target = (Join-Path $HOME '.agents\skills');             Style = 'per-skill' }
+    claude      = @{ Target = (Join-Path $HOME '.claude\plugins\understand-anything'); Style = 'copy' }
 }
 
 function Show-Usage {
@@ -50,17 +54,15 @@ function Show-Usage {
 Understand-Anything installer (Windows)
 
 Usage:
-  install.ps1 [<platform>]                Install for <platform> (or prompt if omitted)
-  install.ps1 -Update                     Pull latest changes
+  install.ps1 [<platform>]                Link skills from this reviewed checkout
+  install.ps1 -Update                     Refuses. Upgrades need a new security review
   install.ps1 -Uninstall <platform>       Remove links for <platform>
   install.ps1 -Help
 
 Supported platforms:
 $($Platforms.Keys -join ', ')
 
-Environment:
-  UA_REPO_URL   Override clone URL
-  UA_DIR        Override clone destination (default: %USERPROFILE%\.understand-anything\repo)
+This script does not clone or pull. See SAFE-USE.md.
 "@
 }
 
@@ -87,16 +89,17 @@ function Prompt-Platform {
 
 function Get-SkillsRoot { Join-Path $RepoDir 'understand-anything-plugin\skills' }
 
-function Clone-Or-Update {
-    if (Test-Path (Join-Path $RepoDir '.git')) {
-        Write-Host "-> Updating existing checkout at $RepoDir"
-        git -C $RepoDir pull --ff-only
-    } else {
-        Write-Host "-> Cloning $RepoUrl -> $RepoDir"
-        $parent = Split-Path -Parent $RepoDir
-        if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent | Out-Null }
-        git clone $RepoUrl $RepoDir
+function Require-ReviewedCheckout {
+    $pinFile = Join-Path $RepoDir 'PINNED_BASE'
+    if (-not (Test-Path -LiteralPath $pinFile)) {
+        Write-Error "Missing $pinFile. Refusing to install."
     }
+    $pin = (Get-Content -LiteralPath $pinFile -Raw).Trim()
+    git -C $RepoDir cat-file -e "$pin^{commit}"
+    if ($LASTEXITCODE -ne 0) { Write-Error "Reviewed base $pin is not in this checkout." }
+    git -C $RepoDir merge-base --is-ancestor $pin HEAD
+    if ($LASTEXITCODE -ne 0) { Write-Error "HEAD is not a descendant of reviewed base $pin." }
+    Write-Host "-> Using reviewed checkout (base $pin)"
 }
 
 function Get-SkillNames {
@@ -200,9 +203,63 @@ function ConvertTo-FileUri([string]$Path) {
     return 'file:///' + ($Path -replace '\\', '/')
 }
 
+function Copy-PluginTree([string]$Src, [string]$Dest) {
+    New-Item -ItemType Directory -Path $Dest -Force | Out-Null
+    Get-ChildItem -LiteralPath $Src -Force | ForEach-Object {
+        if ($_.Name -in @('node_modules', 'dist', 'coverage')) { return }
+        $target = Join-Path $Dest $_.Name
+        if ($_.PSIsContainer) {
+            Copy-PluginTree $_.FullName $target
+        } else {
+            Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+        }
+    }
+}
+
+function Install-Claude {
+    Require-ReviewedCheckout
+    $src = Join-Path $RepoDir 'understand-anything-plugin'
+    $manifest = Join-Path $src '.claude-plugin\plugin.json'
+    if (-not (Test-Path -LiteralPath $manifest)) {
+        Write-Error "Plugin manifest not found: $manifest"
+    }
+    $dest = Join-Path $HOME '.claude\plugins\understand-anything'
+    if (Test-Path -LiteralPath $dest) {
+        Remove-Item -LiteralPath $dest -Recurse -Force
+    }
+    Copy-PluginTree $src $dest
+    $pin = (Get-Content -LiteralPath (Join-Path $RepoDir 'PINNED_BASE') -Raw).Trim()
+    Set-Content -LiteralPath (Join-Path $dest '.fork-pinned-base') -Value $pin -NoNewline
+    Write-Host "`nOK Installed a copy of this reviewed checkout for Claude Code"
+    Write-Host "  $dest"
+    Write-Host "`n  Start Claude Code with that copy:"
+    Write-Host "    claude --plugin-dir `"$dest`""
+    Write-Host "`n  Or load this checkout directly (no second copy):"
+    Write-Host "    claude --plugin-dir `"$src`""
+    Write-Host "`n  Do not install the upstream marketplace plugin. Re-run .\install.ps1 claude"
+    Write-Host '  only after a new security review. See SAFE-USE.md.'
+}
+
+function Uninstall-Claude {
+    $dest = Join-Path $HOME '.claude\plugins\understand-anything'
+    $marker = Join-Path $dest '.fork-pinned-base'
+    if (Test-Path -LiteralPath $marker) {
+        Remove-Item -LiteralPath $dest -Recurse -Force
+        Write-Host "  OK removed $dest"
+    } elseif (Test-Path -LiteralPath $dest) {
+        Write-Host "  * $dest was not created by this installer; left in place"
+    } else {
+        Write-Host "  * no Claude Code copy at $dest"
+    }
+}
+
 function Cmd-Install([string]$Id) {
+    if ($Id -eq 'claude') {
+        Install-Claude
+        return
+    }
     $cfg = Resolve-Platform $Id
-    Clone-Or-Update
+    Require-ReviewedCheckout
     Write-Host "-> Linking skills for $Id ($($cfg.Style) -> $($cfg.Target))"
     Link-Skills $cfg.Target $cfg.Style
     Write-Host '-> Linking universal plugin root'
@@ -247,13 +304,17 @@ function Cmd-Install([string]$Id) {
         Write-Host "`n  Usage: kiro-cli chat --agent understand `"Analyze this project`""
     }
     if ($Id -eq 'devin') {
-        Write-Host "`n  Tip: for auto-update hooks and the namespaced /understand-anything:* skills,"
-        Write-Host '       install as a Devin plugin instead:'
-        Write-Host '       devin plugins install Egonex-AI/Understand-Anything#understand-anything-plugin'
+        Write-Host "`n  Tip: point Devin at this checkout. Do not install the upstream marketplace plugin."
+        Write-Host '       Automatic update hooks are disabled in this fork.'
     }
 }
 
 function Cmd-Uninstall([string]$Id) {
+    if ($Id -eq 'claude') {
+        Write-Host '-> Removing Claude Code copy'
+        Uninstall-Claude
+        return
+    }
     $cfg = Resolve-Platform $Id
     Write-Host "-> Removing skill links for $Id"
     Unlink-Skills $cfg.Target $cfg.Style
@@ -274,11 +335,7 @@ function Cmd-Uninstall([string]$Id) {
 }
 
 function Cmd-Update {
-    if (-not (Test-Path (Join-Path $RepoDir '.git'))) {
-        Write-Error "No installation found at $RepoDir. Run install first."
-    }
-    git -C $RepoDir pull --ff-only
-    Write-Host 'OK Updated.'
+    Write-Error 'This fork does not pull updates. -Update would follow a moving branch. Upgrades need a fresh security review of a specific commit. See SAFE-USE.md.'
 }
 
 if ($Help) { Show-Usage; return }

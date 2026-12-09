@@ -16,8 +16,9 @@ const graphConsumerSkills = [
 
 const requiredFreshnessInstructions = [
   "gitCommitHash",
+  "project-metadata.mjs",
+  "--print commit",
   "git rev-parse HEAD",
-  'git rev-parse --verify --end-of-options "${GRAPH_COMMIT_RAW}^{commit}"',
   "git diff --name-only \"$GRAPH_COMMIT\" HEAD -- .",
   "git diff --cached --name-only -- .",
   "git diff --name-only -- .",
@@ -47,6 +48,7 @@ describe("graph-consuming skills", () => {
       for (const instruction of requiredFreshnessInstructions) {
         expect(content).toContain(instruction);
       }
+      expect(content).not.toContain("GRAPH_COMMIT_RAW");
       expect(content).not.toContain(
         'git diff --name-only "$GRAPH_COMMIT_RAW" HEAD -- .',
       );

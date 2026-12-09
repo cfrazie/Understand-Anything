@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
 # Understand-Anything installer (macOS / Linux)
 #
-# Usage:
+# Usage, from a reviewed checkout of https://github.com/cfrazie/Understand-Anything:
 #   ./install.sh                       Prompt for platform
 #   ./install.sh <platform>            Install for <platform>
-#   ./install.sh --update              Pull latest changes
 #   ./install.sh --uninstall <plat>    Remove links for <plat>
 #   ./install.sh --help
 #
-# Curl-pipe usage:
-#   curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s codex
-#
-# Environment:
-#   UA_REPO_URL  Override clone URL (default: official GitHub repo)
-#   UA_DIR       Override clone destination (default: $HOME/.understand-anything/repo)
+# This fork does not support curl | bash, iwr | iex, or --update.
+# See SAFE-USE.md. Upgrades need a fresh security review.
 
 set -euo pipefail
 
-REPO_URL="${UA_REPO_URL:-https://github.com/Egonex-AI/Understand-Anything.git}"
-REPO_DIR="${UA_DIR:-$HOME/.understand-anything/repo}"
+case "${BASH_SOURCE[0]:-}" in
+  ""|bash|sh|-|/dev/fd/*|/dev/stdin)
+    printf '%s\n' 'Refusing to run from a pipe or a remote one-liner. Clone a reviewed commit and run ./install.sh from that checkout. See SAFE-USE.md.' >&2
+    exit 1
+    ;;
+esac
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_DIR="$SCRIPT_DIR"
 PLUGIN_LINK="$HOME/.understand-anything-plugin"
 
 # Platform table — id|skills-target-dir|style
@@ -43,6 +44,7 @@ trae|$HOME/.trae/skills|per-skill
 nanobot|$HOME/.nanobot/workspace/skills|per-skill
 kiro|$HOME/.kiro/skills|per-skill
 devin|$HOME/.agents/skills|per-skill
+claude|$HOME/.claude/plugins/understand-anything|copy
 EOF
 }
 
@@ -91,15 +93,23 @@ prompt_platform() {
   printf '%s\n' "${ids[$((choice-1))]}"
 }
 
-clone_or_update() {
-  if [[ -d "$REPO_DIR/.git" ]]; then
-    printf -- '→ Updating existing checkout at %s\n' "$REPO_DIR"
-    git -C "$REPO_DIR" pull --ff-only
-  else
-    printf -- '→ Cloning %s → %s\n' "$REPO_URL" "$REPO_DIR"
-    mkdir -p "$(dirname "$REPO_DIR")"
-    git clone "$REPO_URL" "$REPO_DIR"
+require_reviewed_checkout() {
+  local pin_file="$REPO_DIR/PINNED_BASE"
+  if [[ ! -f "$pin_file" ]]; then
+    printf 'Missing %s. Refusing to install.\n' "$pin_file" >&2
+    exit 1
   fi
+  local pin
+  pin=$(tr -d '[:space:]' < "$pin_file")
+  if ! git -C "$REPO_DIR" cat-file -e "${pin}^{commit}" 2>/dev/null; then
+    printf 'Reviewed base %s is not in this checkout. Refusing to install.\n' "$pin" >&2
+    exit 1
+  fi
+  if ! git -C "$REPO_DIR" merge-base --is-ancestor "$pin" HEAD; then
+    printf 'HEAD is not a descendant of reviewed base %s. Refusing to install.\n' "$pin" >&2
+    exit 1
+  fi
+  printf '→ Using reviewed checkout %s (base %s)\n' "$(git -C "$REPO_DIR" rev-parse --short HEAD)" "$pin"
 }
 
 skills_root() { printf '%s\n' "$REPO_DIR/understand-anything-plugin/skills"; }
@@ -179,6 +189,46 @@ link_plugin_root() {
   fi
 }
 
+install_claude() {
+  require_reviewed_checkout
+  local src="$REPO_DIR/understand-anything-plugin"
+  local dest="$HOME/.claude/plugins/understand-anything"
+  if [[ ! -f "$src/.claude-plugin/plugin.json" ]]; then
+    printf 'Plugin manifest not found: %s\n' "$src/.claude-plugin/plugin.json" >&2
+    exit 1
+  fi
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  # Copy the real tree. Claude Code does not follow a symlinked plugin root.
+  # Leave dependency and build output behind; this checkout stays the source.
+  tar -C "$src" \
+    --exclude node_modules \
+    --exclude dist \
+    --exclude coverage \
+    -cf - . | tar -C "$dest" -xf -
+  tr -d '[:space:]' < "$REPO_DIR/PINNED_BASE" > "$dest/.fork-pinned-base"
+  printf '\n✓ Installed a copy of this reviewed checkout for Claude Code\n'
+  printf '  %s\n' "$dest"
+  printf '\n  Start Claude Code with that copy:\n'
+  printf '    claude --plugin-dir %q\n' "$dest"
+  printf '\n  Or load this checkout directly (no second copy):\n'
+  printf '    claude --plugin-dir %q\n' "$src"
+  printf '\n  Do not install the upstream marketplace plugin. Re-run ./install.sh claude\n'
+  printf '  only after a new security review. See SAFE-USE.md.\n'
+}
+
+uninstall_claude() {
+  local dest="$HOME/.claude/plugins/understand-anything"
+  if [[ -f "$dest/.fork-pinned-base" ]]; then
+    rm -rf "$dest"
+    printf '  ✓ removed %s\n' "$dest"
+  elif [[ -e "$dest" ]]; then
+    printf '  • %s was not created by this installer; left in place\n' "$dest"
+  else
+    printf '  • no Claude Code copy at %s\n' "$dest"
+  fi
+}
+
 cmd_install() {
   local id="$1"
   local row target style
@@ -186,7 +236,12 @@ cmd_install() {
   target="$(printf '%s\n' "$row" | cut -d'|' -f2)"
   style="$(printf '%s\n' "$row" | cut -d'|' -f3)"
 
-  clone_or_update
+  if [[ "$id" == "claude" ]]; then
+    install_claude
+    return
+  fi
+
+  require_reviewed_checkout
   printf -- '→ Linking skills for %s (%s → %s)\n' "$id" "$style" "$target"
   link_skills "$target" "$style"
   printf -- '→ Linking universal plugin root\n'
@@ -234,9 +289,8 @@ KIROEOF
     printf '\n  Usage: kiro-cli chat --agent understand "Analyze this project"\n'
   fi
   if [[ "$id" == "devin" ]]; then
-    printf '\n  Tip: for auto-update hooks and the namespaced /understand-anything:* skills,\n'
-    printf '       install as a Devin plugin instead:\n'
-    printf '       devin plugins install Egonex-AI/Understand-Anything#understand-anything-plugin\n'
+    printf '\n  Tip: point Devin at this checkout. Do not install the upstream marketplace plugin.\n'
+    printf '       Automatic update hooks are disabled in this fork.\n'
   fi
 }
 
@@ -246,6 +300,12 @@ cmd_uninstall() {
   row="$(resolve_platform "$id")"
   target="$(printf '%s\n' "$row" | cut -d'|' -f2)"
   style="$(printf '%s\n' "$row" | cut -d'|' -f3)"
+
+  if [[ "$id" == "claude" ]]; then
+    printf -- '→ Removing Claude Code copy\n'
+    uninstall_claude
+    return
+  fi
 
   printf -- '→ Removing skill links for %s\n' "$id"
   unlink_skills "$target" "$style"
@@ -264,12 +324,9 @@ cmd_uninstall() {
 }
 
 cmd_update() {
-  if [[ ! -d "$REPO_DIR/.git" ]]; then
-    printf 'No installation found at %s. Run install first.\n' "$REPO_DIR" >&2
-    exit 1
-  fi
-  git -C "$REPO_DIR" pull --ff-only
-  printf '✓ Updated.\n'
+  printf '%s\n' 'This fork does not pull updates. install.sh --update would follow a moving branch.' >&2
+  printf '%s\n' 'Upgrades need a fresh security review of a specific commit. See SAFE-USE.md.' >&2
+  exit 1
 }
 
 usage() {
@@ -277,17 +334,16 @@ usage() {
 Understand-Anything installer
 
 Usage:
-  install.sh [<platform>]            Install for <platform> (or prompt if omitted)
-  install.sh --update                Pull latest changes (skills update through symlinks)
+  install.sh [<platform>]            Link skills from this reviewed checkout
+  install.sh --update                Refuses. Upgrades need a new security review
   install.sh --uninstall <platform>  Remove links for <platform>
   install.sh --help
 
 Supported platforms:
 $(platform_ids | sed 's/^/  - /')
 
-Environment:
-  UA_REPO_URL  Override clone URL (default: official repo)
-  UA_DIR       Override clone destination (default: \$HOME/.understand-anything/repo)
+This script does not clone or pull. Run it from a checkout whose history
+contains the commit in PINNED_BASE. See SAFE-USE.md.
 USAGE
 }
 

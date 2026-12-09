@@ -1,11 +1,28 @@
 #!/usr/bin/env node
-import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import { parseFileKey, FigmaApiSource, parseDocument, extractTokens, applyScreenThumbnails } from "@understand-anything/core/figma";
 
-// Mirror core's resolveUaDir: the legacy `.understand-anything/` dir wins for
-// both reads and writes when it already exists; otherwise use `.ua/`.
-const uaDir = (root) => { const legacy = join(root, ".understand-anything"); return existsSync(legacy) ? legacy : join(root, ".ua"); };
+// Mirror core's resolveUaDir, and refuse a repository-controlled symlink.
+function uaDir(root) {
+  const legacy = join(root, ".understand-anything");
+  const fresh = join(root, ".ua");
+  for (const candidate of [legacy, fresh]) {
+    try {
+      if (lstatSync(candidate).isSymbolicLink()) {
+        throw new Error(`Refusing to follow symlink: ${candidate}`);
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  try {
+    if (lstatSync(legacy).isDirectory()) return legacy;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  return fresh;
+}
 
 const [, , projectRoot, urlOrKey] = process.argv;
 if (!projectRoot || !urlOrKey) {

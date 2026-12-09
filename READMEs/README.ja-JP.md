@@ -1,5 +1,7 @@
 <h1 align="center">Understand Anything</h1>
 
+> **Fork notice:** Install instructions below that mention the upstream marketplace, `curl | bash`, `iwr | iex`, `--auto-update`, or a release tarball are not valid for https://github.com/cfrazie/Understand-Anything. Follow [SAFE-USE.md](../SAFE-USE.md). This copy is pinned to commit `772c02e7e29f686adeb863a6424ad34d119bc8bc`.
+
 <p align="center">
   <strong>あらゆるコードベース、ナレッジベース、ドキュメントを、探索・検索・質問ができるインタラクティブなナレッジグラフに変換します。</strong>
   <br />
@@ -107,7 +109,7 @@ Understand Anything は [Claude Code Plugin](https://code.claude.com/docs/en/plu
 ### 1. プラグインをインストール
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -172,7 +174,7 @@ Understand Anything は [Claude Code Plugin](https://code.claude.com/docs/en/plu
 /understand
 
 # post-commit フックをインストールしてコミットごとに自動更新
-/understand --auto-update
+/understand
 
 # 巨大なモノレポでも安心 —— サブディレクトリにスコープを絞る
 /understand src/frontend
@@ -187,7 +189,7 @@ Understand-Anythingは複数のAIコーディングプラットフォームで�
 ### Claude Code（ネイティブ）
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything
 ```
 
@@ -195,14 +197,14 @@ Understand-Anythingは複数のAIコーディングプラットフォームで�
 
 **macOS / Linux：**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash
+./install.sh
 # プラットフォームを直接指定して対話プロンプトをスキップすることもできます：
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s codex
+./install.sh codex
 ```
 
 **Windows（PowerShell）：**
 ```powershell
-iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.ps1 | iex
+# See ../SAFE-USE.md. Do not pipe a remote install script.
 ```
 
 インストーラーはリポジトリを `~/.understand-anything/repo` にクローンし、選択したプラットフォーム用のシンボリックリンクを作成します。完了後はCLI/IDEを再起動してください。
@@ -210,19 +212,19 @@ iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/i
 > **スキルの呼び出し方について：** 呼び出しのプレフィックスはプラットフォームごとに異なります。多くのプラットフォームはスラッシュコマンド（`/understand`）を使いますが、**Codexは`$`を使います** — `/understand`ではなく`$understand`と入力してください。どちらのプレフィックスも認識されない場合は、*「understandスキルを使ってこのプロジェクトを分析して」*のように自然言語で依頼できます。
 
 - サポートされる `<platform>` 値：`gemini`、`codex`、`opencode`、`pi`、`openclaw`、`antigravity`、`vibe`、`vscode`、`hermes`、`cline`、`kimi`、`trae`、`nanobot`、`kiro`
-- 後で更新：`./install.sh --update`
+- 後で更新：`See ../SAFE-USE.md — this fork does not pull updates`
 - アンインストール：`./install.sh --uninstall <platform>`
 
 ### Cursor
 
 Cursorはこのリポジトリをクローンすると `.cursor-plugin/plugin.json` 経由でプラグインを自動検出します。手動インストールは不要です — クローンしてCursorで開くだけです。
 
-自動検出されない場合は、手動でインストールしてください：**Cursor Settings → Plugins** を開き、検索欄に `https://github.com/Egonex-AI/Understand-Anything` を貼り付けて追加します。
+自動検出されない場合は、手動でインストールしてください：**Cursor Settings → Plugins** を開き、検索欄に SAFE-USE.md (do not paste the upstream repository URL) を貼り付けて追加します。
 
 ### VS Code + GitHub Copilot
 
 ```bash
-/plugin marketplace add Egonex-AI/Understand-Anything
+# See ../SAFE-USE.md. Do not add the upstream marketplace plugin.
 /plugin install understand-anything@understand-anything
 ```
 
@@ -233,13 +235,13 @@ GitHub Copilot拡張機能（v1.108+）をインストールしたVS Codeは、`
 ### Copilot CLI
 
 ```bash
-copilot plugin install Egonex-AI/Understand-Anything:understand-anything-plugin
+See ../SAFE-USE.md and run ./install.sh vscode from a reviewed checkout.
 ```
 
 ### Kiro CLI / IDE
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s kiro
+./install.sh kiro
 ```
 
 インストール後：
@@ -285,7 +287,7 @@ curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/
 .ua/diff-overlay.json
 ```
 
-**最新状態を保つ：** `/understand --auto-update` を有効にすると、post-commit フックがグラフを増分的に更新し、各コミットに対応するグラフが揃います。またはリリース前に `/understand` を手動で再実行します。
+**最新状態を保つ：** `/understand` を有効にすると、post-commit フックがグラフを増分的に更新し、各コミットに対応するグラフが揃います。またはリリース前に `/understand` を手動で再実行します。
 
 **大きなグラフ（10 MB 以上）：** **git-lfs** で管理します。
 
@@ -300,7 +302,7 @@ git add .gitattributes .ua/
 グラフを生成してコミットしておけば、チームの誰でもコマンド一つで開けます。Claude Code も LLM も API キーも不要で、必要なのは Node.js（>= 18）だけです：
 
 ```bash
-npx https://github.com/Egonex-AI/Understand-Anything/releases/latest/download/understand-anything-viewer.tgz /path/to/analyzed/project
+node understand-anything-plugin/packages/viewer/bin/viewer.mjs /path/to/analyzed/project
 ```
 
 ターミナルにトークン付き URL（`http://127.0.0.1:5173/?token=…`）が表示され、完全にインタラクティブなダッシュボードがブラウザで開きます。プロジェクトディレクトリ（デフォルト：カレントディレクトリ）には、コミットされたデータディレクトリ（`.ua/`、または旧来の `.understand-anything/`）が含まれている必要があります。すべてローカルディスクから読み取り専用で配信され、LLM 呼び出しは行われず、データがマシンの外に出ることはありません。

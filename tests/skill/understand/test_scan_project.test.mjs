@@ -943,3 +943,27 @@ describe('scan-project.mjs — output schema invariants', () => {
     expect(paths).toEqual(['!bang.ts', '0.ts', '_under.ts', 'a.ts', 'ä.ts']);
   });
 });
+
+describe('scan-project.mjs — quarantined analysis data', () => {
+  let projectRoot;
+
+  afterEach(() => {
+    if (projectRoot) {
+      rmSync(projectRoot, { recursive: true, force: true });
+      projectRoot = null;
+    }
+  });
+
+  it('does not return files from a quarantined data directory', () => {
+    projectRoot = setupTree({
+      'src/app.ts': 'export const app = 1;\n',
+      '.ua.untrusted-20261209T010000Z/knowledge-graph.json': '{ "nodes": [] }\n',
+      '.understand-anything.untrusted-20261209T010000Z/meta.json': '{}\n',
+    });
+    const r = runScript(projectRoot);
+    expect(r.status).toBe(0);
+    const paths = r.output.files.map(f => f.path);
+    expect(paths).toContain('src/app.ts');
+    expect(paths.some(p => p.includes('untrusted-'))).toBe(false);
+  });
+});

@@ -32,7 +32,7 @@ Execute the pre-built structural extraction script bundled with the Understand-A
 
 ### Step 1 — Prepare the input JSON
 
-Create the input file with the batch data. **IMPORTANT:** Use the batch index in ALL temp file paths to avoid collisions when multiple file-analyzer agents run concurrently. First resolve the project's data directory once (the legacy `.understand-anything/` when it already exists, otherwise the new `.ua/`) and reuse `$UA_DIR` for every path below: `UA_DIR="$PROJECT_ROOT/$([ -d "$PROJECT_ROOT/.understand-anything" ] && echo .understand-anything || echo .ua)"`.
+Create the input file with the batch data. **IMPORTANT:** Use the batch index in ALL temp file paths to avoid collisions when multiple file-analyzer agents run concurrently. Use the absolute `$UA_DIR` from the dispatch prompt for every path below. Do not discover it with `[ -d ]`. If `$UA_DIR` is unset or a symlink, stop.
 
 Each entry in `batchFiles` MUST be an object with these four fields, copied verbatim from the dispatch prompt's batch list:
 
@@ -42,7 +42,7 @@ Each entry in `batchFiles` MUST be an object with these four fields, copied verb
 - `fileCategory` (string) — `code`, `config`, `docs`, `infra`, `data`, `script`, or `markup`
 
 ```bash
-cat > $UA_DIR/tmp/ua-file-analyzer-input-<batchIndex>.json << 'ENDJSON'
+cat > "$UA_DIR/tmp/ua-file-analyzer-input-<batchIndex>.json" << 'ENDJSON'
 {
   "projectRoot": "<project-root>",
   "batchFiles": [
@@ -70,14 +70,14 @@ The merge script's dangling-edge dropper is the safety net for genuinely unresol
 Run the bundled `extract-structure.mjs` script. The `<SKILL_DIR>` path is provided in your dispatch prompt.
 
 ```bash
-node <SKILL_DIR>/extract-structure.mjs \
-  $UA_DIR/tmp/ua-file-analyzer-input-<batchIndex>.json \
-  $UA_DIR/tmp/ua-file-extract-results-<batchIndex>.json
+node "<SKILL_DIR>/extract-structure.mjs" \
+  "$UA_DIR/tmp/ua-file-analyzer-input-<batchIndex>.json" \
+  "$UA_DIR/tmp/ua-file-extract-results-<batchIndex>.json"
 ```
 
 If the script exits non-zero, read stderr and report the error. Do NOT attempt to write a manual extraction script as fallback — the bundled script is the sole extraction path.
 
-After the script returns, verify the output file exists and is non-empty (e.g. `test -s $UA_DIR/tmp/ua-file-extract-results-<batchIndex>.json`). Exit 0 with a missing output file means the bundled script silently no-opped — report this as a hard failure rather than proceeding to Step 3.
+After the script returns, verify the output file exists and is non-empty (e.g. `test -s "$UA_DIR/tmp/ua-file-extract-results-<batchIndex>.json"`). Exit 0 with a missing output file means the bundled script silently no-opped — report this as a hard failure rather than proceeding to Step 3.
 
 ### Step 3 — Read the extraction results
 

@@ -7,8 +7,12 @@ const PROJECT_PATHSPEC = [
   ".",
   ":(exclude).understand-anything",
   ":(exclude).understand-anything/**",
+  ":(exclude).understand-anything.untrusted-*",
+  ":(exclude).understand-anything.untrusted-*/**",
   ":(exclude).ua",
   ":(exclude).ua/**",
+  ":(exclude).ua.untrusted-*",
+  ":(exclude).ua.untrusted-*/**",
 ];
 
 function gitPaths(root, args) {

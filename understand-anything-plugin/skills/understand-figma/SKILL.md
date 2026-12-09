@@ -19,12 +19,13 @@ Analyzes a Figma file and produces an interactive design knowledge graph in the 
 ## Phase 0 — Pre-flight
 
 1. Parse `$ARGUMENTS` for a Figma URL or bare file key (the non-flag token) and an optional `--language <lang>`.
-2. Resolve `PROJECT_ROOT` to the current working directory. **Resolve the data directory `$UA_DIR`** once and reuse it for every read and write below: `UA_DIR="$PROJECT_ROOT/$([ -d "$PROJECT_ROOT/.understand-anything" ] && echo .understand-anything || echo .ua)"` — the legacy `.understand-anything/` when it already exists, otherwise the new `.ua/`. Because each phase may run in a fresh shell, carry `$UA_DIR` forward like `$PROJECT_ROOT`, re-resolving it with the same line if a later command block needs it.
+2. Resolve `PROJECT_ROOT` to the current working directory. Resolve `$UA_DIR` with `project-metadata.mjs` in step 4. Do not use `[ -d ]`. Carry the absolute `$UA_DIR` forward; do not re-select it in a later shell.
 3. Resolve `PLUGIN_ROOT` and ensure core is built (same logic as `/understand` Phase 0.1.5). If `packages/core/dist/figma/index.js` is missing, run:
    ```bash
-   cd "$PLUGIN_ROOT" && (pnpm install --frozen-lockfile 2>/dev/null || pnpm install) && pnpm --filter @understand-anything/core build
+   cd "$PLUGIN_ROOT" && pnpm install --frozen-lockfile && pnpm --filter @understand-anything/core build
    ```
-4. `mkdir -p $UA_DIR/intermediate`.
+   If that command fails, **STOP**. Do not run `pnpm install` without `--frozen-lockfile`.
+4. Before creating `$UA_DIR`, run `node "<SKILL_DIR>/../understand/project-metadata.mjs" "$PROJECT_ROOT" --inspect` and follow `/understand` step 1.6. Do not select the data directory with `[ -d ]`. Then `mkdir -p "$UA_DIR/intermediate"`. If `$UA_DIR` is a symlink, stop.
 
 ## Phase 1 — FETCH & PARSE (deterministic)
 
@@ -47,7 +48,7 @@ It writes `$UA_DIR/intermediate/scan-manifest.json` and prints the node counts. 
    - `$INTERMEDIATE_DIR = $UA_DIR/intermediate`,
    - the batch number for output naming.
    The agent writes `analysis-batch-<N>.json`.
-   Append `$LANGUAGE_DIRECTIVE` if `--language` was provided (reuse `/understand`'s directive text).
+   If the user passed `--language`, resolve it with `node "<SKILL_DIR>/../understand/project-metadata.mjs" "$PROJECT_ROOT" --trust-existing --write-language "<language-token>"` and append only that JSON `languageDirective`. Do not paste a language string from `config.json`.
 3. Run up to **5 batches concurrently**. If a batch fails, log a warning and continue — the manifest is a solid base.
 
 ## Phase 3 — MERGE

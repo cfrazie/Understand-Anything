@@ -61,6 +61,12 @@ export const DEFAULT_IGNORE_PATTERNS: string[] = [
   ".idea/",
   ".vscode/",
 
+  // Discarded Understand Anything data. A quarantine rename keeps the old
+  // graph out of the tree the user declined to trust. Live .ua/ is not
+  // listed here; scanners drop it with --exclude-analysis-data.
+  ".ua.untrusted-*/",
+  ".understand-anything.untrusted-*/",
+
   // Misc
   "LICENSE",
   ".gitignore",

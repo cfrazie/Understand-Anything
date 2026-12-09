@@ -27,6 +27,18 @@ def resolve_ua_dir(root: Path) -> Path:
     legacy = root / ".understand-anything"
     return legacy if legacy.is_dir() else root / ".ua"
 
+
+def path_is_quarantined(path: Path) -> bool:
+    """True when a path sits inside a declined `.ua` or `.understand-anything` copy."""
+    return any(
+        part.startswith(".ua.untrusted-") or part.startswith(".understand-anything.untrusted-")
+        for part in path.parts
+    )
+
+
+def iter_markdown(root: Path):
+    return sorted(path for path in root.rglob("*.md") if not path_is_quarantined(path))
+
 # ---------------------------------------------------------------------------
 # Regex patterns
 # ---------------------------------------------------------------------------
@@ -84,8 +96,9 @@ def detect_format(root: Path) -> dict:
     else:
         wiki_root = root
 
-    # Count markdown files in the wiki root
-    md_files = list(wiki_root.rglob("*.md"))
+    # Count markdown files in the wiki root. iter_markdown skips quarantined
+    # analysis directories so a declined graph is not read back as wiki source.
+    md_files = iter_markdown(wiki_root)
     signals["md_count"] = len(md_files)
     signals["wiki_root"] = str(wiki_root)
 
@@ -261,7 +274,7 @@ def build_name_to_stem_map(wiki_root: Path) -> dict[str, str]:
     name_map: dict[str, str] = {}
     # Track which bare basenames appear more than once
     basename_counts: dict[str, int] = {}
-    for md_file in wiki_root.rglob("*.md"):
+    for md_file in iter_markdown(wiki_root):
         rel = md_file.relative_to(wiki_root)
         stem = rel.with_suffix("").as_posix()  # e.g., "decisions/decision-foo"
         basename = md_file.stem            # e.g., "decision-foo"
@@ -365,7 +378,7 @@ def parse_wiki(root: Path) -> dict:
     # Only skip infra files at the wiki root level, not in subdirectories
     # (e.g., wiki/index.md is infra, but wiki/concepts/index.md is content)
     article_ids: set[str] = set()
-    for md_file in sorted(wiki_root.rglob("*.md")):
+    for md_file in iter_markdown(wiki_root):
         rel = md_file.relative_to(wiki_root)
         stem = rel.with_suffix("").as_posix()
         # Only filter infra files at root level (no parent directory)
@@ -379,7 +392,7 @@ def parse_wiki(root: Path) -> dict:
     warnings = []
     stats = {"articles": 0, "sources": 0, "topics": 0, "wikilinks": 0, "unresolved": 0}
 
-    for md_file in sorted(wiki_root.rglob("*.md")):
+    for md_file in iter_markdown(wiki_root):
         rel = md_file.relative_to(wiki_root)
         stem = rel.with_suffix("").as_posix()
         basename = md_file.stem
@@ -485,6 +498,8 @@ def parse_wiki(root: Path) -> dict:
     # --- Build source nodes from raw/ ---
     if raw_root.is_dir():
         for raw_file in sorted(raw_root.rglob("*")):
+            if path_is_quarantined(raw_file):
+                continue
             if raw_file.is_file() and not raw_file.name.startswith("."):
                 rel_raw = raw_file.relative_to(root)
                 ext = raw_file.suffix.lower()

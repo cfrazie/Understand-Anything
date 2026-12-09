@@ -97,6 +97,12 @@ function requireGraph(root) {
   return { graph };
 }
 
+function displayCommit(value) {
+  return typeof value === "string" && /^[0-9a-f]{7,64}$/i.test(value)
+    ? value
+    : "(not a verified commit hash)";
+}
+
 async function freshnessSummary(root, graph) {
   try {
     const results = await getGraphFreshnessBatch(root, {
@@ -283,11 +289,12 @@ server.registerTool(
           `- **Description:** ${graph.project.description}`,
           `- **Languages:** ${graph.project.languages.join(", ") || "—"}`,
           `- **Frameworks:** ${graph.project.frameworks.join(", ") || "—"}`,
-          `- **Analyzed at:** ${graph.project.analyzedAt} (commit ${graph.project.gitCommitHash ?? "?"})`,
+          `- **Analyzed at:** ${graph.project.analyzedAt} (commit ${displayCommit(graph.project.gitCommitHash)})`,
           `- **Freshness:** ${freshness}`,
           `- **Size:** ${graph.nodes.length} nodes, ${graph.edges.length} edges, ${graph.layers.length} layers, ${graph.tour.length} tour steps`,
           `- **Node types:** ${Object.entries(counts).map(([t, c]) => `${t}: ${c}`).join(", ")}`,
-          `- **Config:** autoUpdate=${config.autoUpdate}, outputLanguage=${config.outputLanguage}`,
+          `- **Output language:** ${config.outputLanguage}`,
+          `- **Automatic updates:** disabled in this copy`,
         ].join("\n"),
       );
     } catch (err) {

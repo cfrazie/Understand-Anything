@@ -22,9 +22,17 @@ from typing import Any
 
 
 def resolve_ua_dir(root: Path) -> Path:
-    """Mirror core resolveUaDir: legacy .understand-anything/ wins if present."""
+    """Mirror core resolveUaDir: legacy .understand-anything/ wins if present.
+
+    Symlinks are refused. A repository can point either name at a path
+    outside the project, and this copy will not follow that.
+    """
     legacy = root / ".understand-anything"
-    return legacy if legacy.is_dir() else root / ".ua"
+    ua = root / ".ua"
+    for candidate in (legacy, ua):
+        if candidate.is_symlink():
+            raise SystemExit(f"Refusing to follow symlink: {candidate}")
+    return legacy if legacy.is_dir() else ua
 
 # ── Configuration ──────────────────────────────────────────────────────────
 
@@ -62,6 +70,18 @@ SKIP_DIRS = {
     ".understand-anything", ".ua", ".pytest_cache", ".mypy_cache",
     "Pods", "DerivedData", ".gradle", "bin", "obj",
 }
+
+def is_skipped_dir(name: str) -> bool:
+    """Skip live analysis dirs and quarantined copies of them.
+
+    Quarantine renames `.ua` to `.ua.untrusted-<stamp>` (and the same for
+    `.understand-anything`). Those copies are discarded graph data, not source.
+    """
+    return (
+        name in SKIP_DIRS
+        or name.startswith(".ua.untrusted-")
+        or name.startswith(".understand-anything.untrusted-")
+    )
 
 # Files that reveal project metadata
 METADATA_FILES = [
@@ -134,10 +154,21 @@ def parse_gitignore(project_root: Path) -> list[re.Pattern[str]]:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        # Convert glob to regex (simplified)
-        regex = line.replace(".", r"\.").replace("**/", "(.*/)?").replace("*", "[^/]*").replace("?", "[^/]")
+        # Escape the line first so a crafted .gitignore cannot inject regex
+        # metacharacters (ReDoS). Then restore only the glob tokens we support.
+        regex = re.escape(line)
+        regex = (
+            regex
+            .replace(r"\*\*/", "(?:.*/)?")
+            .replace(r"\*\*", ".*")
+            .replace(r"\*", "[^/]*")
+            .replace(r"\?", "[^/]")
+        )
         if line.endswith("/"):
-            regex = regex.rstrip("/") + "(/|$)"
+            if regex.endswith(r"\/"):
+                regex = regex[:-2] + "(?:/|$)"
+            elif regex.endswith("/"):
+                regex = regex[:-1] + "(?:/|$)"
         try:
             patterns.append(re.compile(regex))
         except re.error as e:
@@ -180,7 +211,7 @@ def scan_file_tree(
                 continue
             rel = str(entry.relative_to(root))
             if entry.is_dir():
-                if entry.name in SKIP_DIRS:
+                if is_skipped_dir(entry.name):
                     continue
                 if is_ignored(rel + "/", gitignore_patterns):
                     continue

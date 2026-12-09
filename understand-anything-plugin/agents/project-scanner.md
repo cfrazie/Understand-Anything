@@ -59,9 +59,9 @@ If the dispatch prompt includes exclude patterns, append `--exclude "<patterns>"
 Resolve the project's data directory once (the legacy `.understand-anything/` when it already exists, otherwise the new `.ua/`) and reuse `$UA_DIR` for every path below:
 
 ```bash
-UA_DIR="$PROJECT_ROOT/$([ -d "$PROJECT_ROOT/.understand-anything" ] && echo .understand-anything || echo .ua)"
-mkdir -p $UA_DIR/tmp
-node $PLUGIN_ROOT/skills/understand/scan-project.mjs \
+if [ -z "${UA_DIR:-}" ] || [ -L "$UA_DIR" ]; then echo "Refusing to use an unset or symlinked data directory. Use the absolute UA_DIR from the dispatch prompt."; exit 1; fi
+mkdir -p "$UA_DIR/tmp"
+node "$PLUGIN_ROOT/skills/understand/scan-project.mjs" \
   "$PROJECT_ROOT" \
   "$UA_DIR/tmp/ua-scan-files.json"
 ```
@@ -69,7 +69,7 @@ node $PLUGIN_ROOT/skills/understand/scan-project.mjs \
 With exclude patterns (add the `--exclude` flag after the output path):
 
 ```bash
-node $PLUGIN_ROOT/skills/understand/scan-project.mjs \
+node "$PLUGIN_ROOT/skills/understand/scan-project.mjs" \
   "$PROJECT_ROOT" \
   "$UA_DIR/tmp/ua-scan-files.json" \
   --exclude "tests/*,docs/*"
@@ -134,9 +134,9 @@ After Step B has produced the file list, invoke the bundled `extract-import-map.
 Write the input JSON for the bundled script (the `files[]` array is exactly Step B's `files[]` — pass it through verbatim):
 
 ```bash
-UA_DIR="$PROJECT_ROOT/$([ -d "$PROJECT_ROOT/.understand-anything" ] && echo .understand-anything || echo .ua)"
-mkdir -p $UA_DIR/tmp
-cat > $UA_DIR/tmp/ua-import-map-input.json << 'ENDJSON'
+if [ -z "${UA_DIR:-}" ] || [ -L "$UA_DIR" ]; then echo "Refusing to use an unset or symlinked data directory. Use the absolute UA_DIR from the dispatch prompt."; exit 1; fi
+mkdir -p "$UA_DIR/tmp"
+cat > "$UA_DIR/tmp/ua-import-map-input.json" << 'ENDJSON'
 {
   "projectRoot": "<absolute-project-root>",
   "files": [
@@ -150,9 +150,9 @@ ENDJSON
 Then run:
 
 ```bash
-node $PLUGIN_ROOT/skills/understand/extract-import-map.mjs \
-  $UA_DIR/tmp/ua-import-map-input.json \
-  $UA_DIR/tmp/ua-import-map-output.json
+node "$PLUGIN_ROOT/skills/understand/extract-import-map.mjs" \
+  "$UA_DIR/tmp/ua-import-map-input.json" \
+  "$UA_DIR/tmp/ua-import-map-output.json"
 ```
 
 The output JSON has shape:
@@ -243,7 +243,7 @@ Then assemble the final output JSON:
 
 After producing the final JSON:
 
-1. Create the output directory: `mkdir -p $UA_DIR/intermediate` (the data directory — `.ua/`, or the legacy `.understand-anything/` when present)
+1. Create the output directory: `mkdir -p "$UA_DIR/intermediate"` using the absolute `$UA_DIR` from the dispatch prompt
 2. Write the JSON to: `$UA_DIR/intermediate/scan-result.json`. Use the exact output path given in your dispatch prompt if one was provided.
 3. Respond with ONLY a brief text summary: project name, total file count (with breakdown by category), detected languages, estimated complexity.
 

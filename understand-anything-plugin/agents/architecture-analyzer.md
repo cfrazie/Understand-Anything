@@ -301,8 +301,8 @@ For each pair of groups with imports between them, determine the dominant direct
 Before writing the script, create its input JSON file. First resolve the project's data directory once (the legacy `.understand-anything/` when it already exists, otherwise the new `.ua/`) and reuse `$UA_DIR` for every path below:
 
 ```bash
-UA_DIR="$PROJECT_ROOT/$([ -d "$PROJECT_ROOT/.understand-anything" ] && echo .understand-anything || echo .ua)"
-cat > $UA_DIR/tmp/ua-arch-input.json << 'ENDJSON'
+if [ -z "${UA_DIR:-}" ] || [ -L "$UA_DIR" ]; then echo "Refusing to use an unset or symlinked data directory. Use the absolute UA_DIR from the dispatch prompt."; exit 1; fi
+cat > "$UA_DIR/tmp/ua-arch-input.json" << 'ENDJSON'
 {
   "fileNodes": [<file nodes from prompt — all node types>],
   "importEdges": [<import edges from prompt>],
@@ -316,7 +316,7 @@ ENDJSON
 After writing the script, execute it:
 
 ```bash
-node $UA_DIR/tmp/ua-arch-analyze.js $UA_DIR/tmp/ua-arch-input.json $UA_DIR/tmp/ua-arch-results.json
+node "$UA_DIR/tmp/ua-arch-analyze.js" "$UA_DIR/tmp/ua-arch-input.json" "$UA_DIR/tmp/ua-arch-results.json"
 ```
 
 If the script exits with a non-zero code, read stderr, diagnose the issue, fix the script, and re-run. You have up to 2 retry attempts.
